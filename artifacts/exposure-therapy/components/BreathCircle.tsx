@@ -1,15 +1,5 @@
-"use no memo";
-import React, { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
-import { useColors } from "@/hooks/useColors";
+import React, { useEffect, useRef } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
 interface BreathCircleProps {
   accentColor: string;
@@ -18,38 +8,54 @@ interface BreathCircleProps {
 }
 
 export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCircleProps) {
-  const colors = useColors();
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(0.4);
+  const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
-    scale.value = withRepeat(
-      withSequence(
-        withTiming(1.25, { duration: 4000, easing: Easing.inOut(Easing.sine) }),
-        withTiming(1, { duration: 4000, easing: Easing.inOut(Easing.sine) })
-      ),
-      -1,
-      false
+    const scaleAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, {
+          toValue: 1.25,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sine),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 1,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sine),
+          useNativeDriver: true,
+        }),
+      ])
     );
-    opacity.value = withRepeat(
-      withSequence(
-        withTiming(0.7, { duration: 4000, easing: Easing.inOut(Easing.sine) }),
-        withTiming(0.3, { duration: 4000, easing: Easing.inOut(Easing.sine) })
-      ),
-      -1,
-      false
+    const opacityAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.7,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sine),
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.3,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sine),
+          useNativeDriver: true,
+        }),
+      ])
     );
+    scaleAnim.start();
+    opacityAnim.start();
+    return () => {
+      scaleAnim.stop();
+      opacityAnim.stop();
+    };
   }, []);
 
-  const ringStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
-  const innerRingStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value * 0.85 }],
-    opacity: opacity.value * 0.6,
-  }));
+  const innerScale = scale.interpolate({
+    inputRange: [1, 1.25],
+    outputRange: [1, 1.06],
+  });
 
   return (
     <View style={[styles.container, { width: size + 80, height: size + 80 }]}>
@@ -61,8 +67,9 @@ export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCir
             height: size + 60,
             borderRadius: (size + 60) / 2,
             borderColor: accentColor,
+            transform: [{ scale }],
+            opacity,
           },
-          ringStyle,
         ]}
       />
       <Animated.View
@@ -73,8 +80,9 @@ export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCir
             height: size + 20,
             borderRadius: (size + 20) / 2,
             borderColor: accentColor,
+            transform: [{ scale: innerScale }],
+            opacity: Animated.multiply(opacity, 0.6) as any,
           },
-          innerRingStyle,
         ]}
       />
       <View
@@ -89,7 +97,7 @@ export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCir
           },
         ]}
       >
-        <Text style={[styles.instructionText, { color: accentColor, fontFamily: "Inter_400Regular" }]}>
+        <Text style={[styles.instructionText, { color: accentColor }]}>
           {instruction}
         </Text>
       </View>
@@ -115,5 +123,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
     letterSpacing: 0.5,
+    fontFamily: "Inter_400Regular",
   },
 });
