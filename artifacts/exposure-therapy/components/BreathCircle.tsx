@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
+const BREATH_EASING = Easing.inOut(Easing.sin);
+
 interface BreathCircleProps {
   accentColor: string;
   instruction: string;
@@ -17,14 +19,14 @@ export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCir
         Animated.timing(scale, {
           toValue: 1.25,
           duration: 4000,
-          easing: Easing.inOut(Easing.sine),
-          useNativeDriver: true,
+          easing: BREATH_EASING,
+          useNativeDriver: false,
         }),
         Animated.timing(scale, {
           toValue: 1,
           duration: 4000,
-          easing: Easing.inOut(Easing.sine),
-          useNativeDriver: true,
+          easing: BREATH_EASING,
+          useNativeDriver: false,
         }),
       ])
     );
@@ -33,14 +35,14 @@ export function BreathCircle({ accentColor, instruction, size = 160 }: BreathCir
         Animated.timing(opacity, {
           toValue: 0.7,
           duration: 4000,
-          easing: Easing.inOut(Easing.sine),
-          useNativeDriver: true,
+          easing: BREATH_EASING,
+          useNativeDriver: false,
         }),
         Animated.timing(opacity, {
           toValue: 0.3,
           duration: 4000,
-          easing: Easing.inOut(Easing.sine),
-          useNativeDriver: true,
+          easing: BREATH_EASING,
+          useNativeDriver: false,
         }),
       ])
     );
