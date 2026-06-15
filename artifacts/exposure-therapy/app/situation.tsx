@@ -17,17 +17,17 @@ import { useColors } from "@/hooks/useColors";
 import { useExposure } from "@/context/ExposureContext";
 
 const PRESET_SITUATIONS = [
+  "Upcoming meeting",
   "Public speaking",
+  "Job interviews",
+  "Confrontation",
   "Social gatherings",
   "Flying",
   "Heights",
   "Medical appointments",
-  "Job interviews",
   "Driving",
   "Crowded places",
   "Being alone",
-  "Confrontation",
-  "Open spaces",
   "Spiders or insects",
 ];
 

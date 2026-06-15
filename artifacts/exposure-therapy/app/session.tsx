@@ -2,7 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import * as Speech from "expo-speech";
-import React, { useEffect, useRef, useState } from "react";
+import { Audio } from "expo-av";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -15,6 +16,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useExposure, type ScenarioLevel } from "@/context/ExposureContext";
 import { BreathCircle } from "@/components/BreathCircle";
+
+const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
+  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
+  : "http://localhost:8080/api";
 
 const LEVEL_DURATION = 60;
 const NUM_LEVELS = 5;
@@ -59,7 +64,7 @@ function padTime(n: number) {
 export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setup, scenarios, sessionMode, emotionName, setAnxietyBefore } = useExposure();
+  const { setup, scenarios, sessionMode, emotionName, setAnxietyBefore, voiceMode, setVoiceMode } = useExposure();
 
   const isEmotionMode = sessionMode === "emotion";
   const LEVEL_META = isEmotionMode ? EMOTION_LEVEL_META : EXPOSURE_LEVEL_META;
@@ -79,6 +84,33 @@ export default function SessionScreen() {
   const bgAnim = useRef(new Animated.Value(0)).current;
   const voiceOpacity = useRef(new Animated.Value(0)).current;
   const voiceAnimRef = useRef<any>(null);
+  const activeSoundRef = useRef<any>(null);
+
+  const playAICue = useCallback(async (text: string) => {
+    try {
+      const url = `${API_BASE}/tts?text=${encodeURIComponent(text)}&voice=nova`;
+      if (Platform.OS === "web") {
+        const audio = new (window as any).Audio(url);
+        audio.play();
+        return;
+      }
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+      if (activeSoundRef.current) {
+        await activeSoundRef.current.stopAsync().catch(() => {});
+        await activeSoundRef.current.unloadAsync().catch(() => {});
+      }
+      const { sound } = await Audio.Sound.createAsync({ uri: url }, { shouldPlay: true });
+      activeSoundRef.current = sound;
+      sound.setOnPlaybackStatusUpdate((status: any) => {
+        if (status.isLoaded && status.didJustFinish) {
+          sound.unloadAsync().catch(() => {});
+          if (activeSoundRef.current === sound) activeSoundRef.current = null;
+        }
+      });
+    } catch {
+      Speech.speak(text);
+    }
+  }, []);
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
@@ -136,20 +168,27 @@ export default function SessionScreen() {
     showVoiceDisplay(cue.text);
 
     if (!isMuted) {
-      const levelFrac = currentLevelIndex / (NUM_LEVELS - 1);
-      const pitch = isEmotionMode
-        ? 1.05 - levelFrac * 0.1
-        : 1.0 - levelFrac * 0.25;
-      const rate = isEmotionMode
-        ? 0.72 + levelFrac * 0.04
-        : 0.78 + levelFrac * 0.06;
-      Speech.stop();
-      Speech.speak(cue.text, { pitch, rate, language: "en-US" });
+      if (voiceMode === "ai") {
+        playAICue(cue.text);
+      } else {
+        const levelFrac = currentLevelIndex / (NUM_LEVELS - 1);
+        const pitch = isEmotionMode
+          ? 1.05 - levelFrac * 0.1
+          : 1.0 - levelFrac * 0.25;
+        const rate = isEmotionMode
+          ? 0.72 + levelFrac * 0.04
+          : 0.78 + levelFrac * 0.06;
+        Speech.stop();
+        Speech.speak(cue.text, { pitch, rate, language: "en-US" });
+      }
     }
-  }, [elapsed, isPaused, sessionDone, isMuted]);
+  }, [elapsed, isPaused, sessionDone, isMuted, voiceMode]);
 
   useEffect(() => {
-    if (isPaused) Speech.stop();
+    if (isPaused) {
+      Speech.stop();
+      activeSoundRef.current?.stopAsync().catch(() => {});
+    }
   }, [isPaused]);
 
   useEffect(() => {
@@ -176,7 +215,11 @@ export default function SessionScreen() {
     return () => clearTimeout(t);
   }, [sessionDone]);
 
-  useEffect(() => () => { Speech.stop(); }, []);
+  useEffect(() => () => {
+    Speech.stop();
+    activeSoundRef.current?.stopAsync().catch(() => {});
+    activeSoundRef.current?.unloadAsync().catch(() => {});
+  }, []);
 
   const bgColor = bgAnim.interpolate({
     inputRange: [0, 1, 2, 3, 4],
@@ -282,6 +325,46 @@ export default function SessionScreen() {
                 {isEmotionMode ? "Overwhelming" : "Extreme"}
               </Text>
             </View>
+          </View>
+
+          <View style={preStyles.voiceToggleWrap}>
+            <Text style={[preStyles.voiceToggleLabel, { color: preAccent + "55", fontFamily: "Inter_400Regular" }]}>
+              Voice
+            </Text>
+            <View style={[preStyles.voiceToggleRow, { borderColor: preAccent + "22", backgroundColor: preAccent + "08" }]}>
+              <Pressable
+                onPress={() => setVoiceMode("device")}
+                style={[
+                  preStyles.voiceToggleBtn,
+                  voiceMode === "device" && { backgroundColor: preAccent + "28", borderColor: preAccent + "55" },
+                ]}
+              >
+                <Feather name="cpu" size={13} color={voiceMode === "device" ? preAccent : preAccent + "44"} />
+                <Text style={[preStyles.voiceToggleBtnText, { color: voiceMode === "device" ? preAccent : preAccent + "44", fontFamily: voiceMode === "device" ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+                  Device
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setVoiceMode("ai")}
+                style={[
+                  preStyles.voiceToggleBtn,
+                  voiceMode === "ai" && { backgroundColor: preAccent + "28", borderColor: preAccent + "55" },
+                ]}
+              >
+                <Feather name="zap" size={13} color={voiceMode === "ai" ? preAccent : preAccent + "44"} />
+                <Text style={[preStyles.voiceToggleBtnText, { color: voiceMode === "ai" ? preAccent : preAccent + "44", fontFamily: voiceMode === "ai" ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+                  AI Voice
+                </Text>
+                <Text style={[preStyles.voiceToggleCost, { color: preAccent + "44", fontFamily: "Inter_400Regular" }]}>
+                  ~4¢
+                </Text>
+              </Pressable>
+            </View>
+            {voiceMode === "ai" && (
+              <Text style={[preStyles.voiceToggleHint, { color: preAccent + "44", fontFamily: "Inter_400Regular" }]}>
+                Natural AI narrator via OpenAI · plays on device &amp; web
+              </Text>
+            )}
           </View>
 
           <Pressable
@@ -443,6 +526,31 @@ const preStyles = StyleSheet.create({
     marginTop: -4,
   },
   sliderLabel: { fontSize: 11 },
+  voiceToggleWrap: { width: "100%", gap: 8 },
+  voiceToggleLabel: { fontSize: 11, letterSpacing: 1, textTransform: "uppercase" },
+  voiceToggleRow: {
+    flexDirection: "row",
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+    gap: 2,
+    padding: 3,
+  },
+  voiceToggleBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  voiceToggleBtnText: { fontSize: 13 },
+  voiceToggleCost: { fontSize: 11 },
+  voiceToggleHint: { fontSize: 12, textAlign: "center", lineHeight: 17 },
   beginBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -450,7 +558,7 @@ const preStyles = StyleSheet.create({
     gap: 10,
     paddingVertical: 18,
     borderRadius: 18,
-    marginTop: 8,
+    marginTop: 4,
   },
   beginBtnText: { fontSize: 17 },
 });

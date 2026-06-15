@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+export type VoiceMode = "device" | "ai";
+
 export type SessionMode = "exposure" | "emotion";
 
 export interface CompletedSession {
@@ -49,6 +51,8 @@ interface ExposureContextType {
   sessions: CompletedSession[];
   saveSession: (session: Omit<CompletedSession, "id">) => Promise<void>;
   clearSetup: () => void;
+  voiceMode: VoiceMode;
+  setVoiceMode: (mode: VoiceMode) => void;
 }
 
 const defaultSetup: SessionSetup = {
@@ -73,9 +77,13 @@ const ExposureContext = createContext<ExposureContextType>({
   sessions: [],
   saveSession: async () => {},
   clearSetup: () => {},
+  voiceMode: "device",
+  setVoiceMode: () => {},
 });
 
 const STORAGE_KEY = "@faceit_sessions";
+
+const VOICE_MODE_KEY = "@faceit_voice_mode";
 
 export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const [setup, setSetupState] = useState<SessionSetup>(defaultSetup);
@@ -84,12 +92,14 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const [emotionName, setEmotionNameState] = useState("");
   const [anxietyBefore, setAnxietyBeforeState] = useState<number | null>(null);
   const [sessions, setSessions] = useState<CompletedSession[]>([]);
+  const [voiceMode, setVoiceModeState] = useState<VoiceMode>("device");
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (raw) {
-        try { setSessions(JSON.parse(raw)); } catch {}
-      }
+      if (raw) { try { setSessions(JSON.parse(raw)); } catch {} }
+    });
+    AsyncStorage.getItem(VOICE_MODE_KEY).then((raw) => {
+      if (raw === "ai" || raw === "device") setVoiceModeState(raw);
     });
   }, []);
 
@@ -98,6 +108,10 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const setSessionMode = useCallback((m: SessionMode) => setSessionModeState(m), []);
   const setEmotionName = useCallback((n: string) => setEmotionNameState(n), []);
   const setAnxietyBefore = useCallback((n: number) => setAnxietyBeforeState(n), []);
+  const setVoiceMode = useCallback((m: VoiceMode) => {
+    setVoiceModeState(m);
+    AsyncStorage.setItem(VOICE_MODE_KEY, m);
+  }, []);
 
   const clearSetup = useCallback(() => {
     setSetupState(defaultSetup);
@@ -124,6 +138,7 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
       anxietyBefore, setAnxietyBefore,
       sessions, saveSession,
       clearSetup,
+      voiceMode, setVoiceMode,
     }}>
       {children}
     </ExposureContext.Provider>

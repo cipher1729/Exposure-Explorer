@@ -177,7 +177,7 @@ export default function DetailsScreen() {
                 fontFamily: "Inter_400Regular",
               },
             ]}
-            placeholder={`e.g. My house has been on the market for 90 days. I bought it for $850k in 2022 and listed at $780k. Only 3 showings so far, zero offers. I've already dropped the price once. My mortgage is $4,200/month and I'm burning through savings.`}
+            placeholder={`e.g. I have a 1:1 with my director on Thursday to present Q3 results. I haven't hit my targets, I've barely prepared, and my manager barely looked at me in last week's all-hands. Two colleagues got promoted last month and I didn't.`}
             placeholderTextColor={colors.mutedForeground}
             value={details}
             onChangeText={setDetails}
@@ -239,7 +239,7 @@ export default function DetailsScreen() {
                 fontFamily: "Inter_400Regular",
               },
             ]}
-            placeholder={`e.g. Being forced to sell at a $180k loss, having to tell my family I made a terrible investment decision, and feeling like a complete failure.`}
+            placeholder={`e.g. My director says my performance is unacceptable in front of the team, I get put on a PIP, and I lose the credibility I've spent years building.`}
             placeholderTextColor={colors.mutedForeground}
             value={worstCase}
             onChangeText={setWorstCase}
