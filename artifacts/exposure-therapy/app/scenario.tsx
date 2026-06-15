@@ -18,7 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { useExposure, type ScenarioLevel } from "@/context/ExposureContext";
 
 const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
-  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api-server/api`
+  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
   : "http://localhost:8080/api";
 
 export default function ScenarioScreen() {
@@ -58,8 +58,9 @@ export default function ScenarioScreen() {
           avoidances: setup.avoidances,
         }),
       });
+      const text = await res.text();
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
-      const data = await res.json();
+      const data = JSON.parse(text);
       if (!data.levels || !Array.isArray(data.levels)) throw new Error("Invalid response");
       setLevels(data.levels);
       setExpandedLevel(0);
