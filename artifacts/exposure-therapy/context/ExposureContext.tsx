@@ -1,8 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+export type SessionMode = "exposure" | "emotion";
+
 export interface CompletedSession {
   id: string;
+  sessionMode?: SessionMode;
   situation: string;
   details?: string;
   worstCase?: string;
@@ -37,6 +40,10 @@ interface ExposureContextType {
   setSetup: (setup: SessionSetup) => void;
   scenarios: ScenarioLevel[];
   setScenarios: (scenarios: ScenarioLevel[]) => void;
+  sessionMode: SessionMode;
+  setSessionMode: (mode: SessionMode) => void;
+  emotionName: string;
+  setEmotionName: (name: string) => void;
   anxietyBefore: number | null;
   setAnxietyBefore: (n: number) => void;
   sessions: CompletedSession[];
@@ -57,6 +64,10 @@ const ExposureContext = createContext<ExposureContextType>({
   setSetup: () => {},
   scenarios: [],
   setScenarios: () => {},
+  sessionMode: "exposure",
+  setSessionMode: () => {},
+  emotionName: "",
+  setEmotionName: () => {},
   anxietyBefore: null,
   setAnxietyBefore: () => {},
   sessions: [],
@@ -69,6 +80,8 @@ const STORAGE_KEY = "@faceit_sessions";
 export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const [setup, setSetupState] = useState<SessionSetup>(defaultSetup);
   const [scenarios, setScenariosState] = useState<ScenarioLevel[]>([]);
+  const [sessionMode, setSessionModeState] = useState<SessionMode>("exposure");
+  const [emotionName, setEmotionNameState] = useState("");
   const [anxietyBefore, setAnxietyBeforeState] = useState<number | null>(null);
   const [sessions, setSessions] = useState<CompletedSession[]>([]);
 
@@ -82,11 +95,15 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
 
   const setSetup = useCallback((s: SessionSetup) => setSetupState(s), []);
   const setScenarios = useCallback((s: ScenarioLevel[]) => setScenariosState(s), []);
+  const setSessionMode = useCallback((m: SessionMode) => setSessionModeState(m), []);
+  const setEmotionName = useCallback((n: string) => setEmotionNameState(n), []);
   const setAnxietyBefore = useCallback((n: number) => setAnxietyBeforeState(n), []);
 
   const clearSetup = useCallback(() => {
     setSetupState(defaultSetup);
     setScenariosState([]);
+    setSessionModeState("exposure");
+    setEmotionNameState("");
     setAnxietyBeforeState(null);
   }, []);
 
@@ -99,7 +116,15 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   }, [sessions]);
 
   return (
-    <ExposureContext.Provider value={{ setup, setSetup, scenarios, setScenarios, anxietyBefore, setAnxietyBefore, sessions, saveSession, clearSetup }}>
+    <ExposureContext.Provider value={{
+      setup, setSetup,
+      scenarios, setScenarios,
+      sessionMode, setSessionMode,
+      emotionName, setEmotionName,
+      anxietyBefore, setAnxietyBefore,
+      sessions, saveSession,
+      clearSetup,
+    }}>
       {children}
     </ExposureContext.Provider>
   );

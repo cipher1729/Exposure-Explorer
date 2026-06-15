@@ -25,14 +25,21 @@ function SessionCard({
   const date = new Date(session.completedAt);
   const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const change = session.anxietyBefore - session.anxietyAfter;
+  const isEmotion = session.sessionMode === "emotion";
+  const accentColor = isEmotion ? "#7BA3C8" : colors.primary;
 
   return (
-    <View style={[styles.sessionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[styles.sessionCard, { backgroundColor: colors.card, borderColor: isEmotion ? "#7BA3C822" : colors.border }]}>
       <View style={styles.sessionCardTop}>
         <View style={styles.sessionCardMeta}>
-          <Text style={[styles.sessionSituation, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={2}>
-            {session.situation}
-          </Text>
+          <View style={styles.sessionTitleRow}>
+            <View style={[styles.sessionModeIcon, { backgroundColor: accentColor + "18" }]}>
+              <Feather name={isEmotion ? "heart" : "target"} size={11} color={accentColor} />
+            </View>
+            <Text style={[styles.sessionSituation, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={2}>
+              {session.situation}
+            </Text>
+          </View>
           <View style={styles.sessionBottomRow}>
             <View style={styles.sessionMeta}>
               <Feather name="calendar" size={12} color={colors.mutedForeground} />
@@ -41,9 +48,9 @@ function SessionCard({
               </Text>
             </View>
             {change > 0 && (
-              <View style={[styles.anxietyBadge, { backgroundColor: colors.primary + "22" }]}>
-                <Feather name="trending-down" size={12} color={colors.primary} />
-                <Text style={[styles.anxietyBadgeText, { color: colors.primary, fontFamily: "Inter_500Medium" }]}>
+              <View style={[styles.anxietyBadge, { backgroundColor: accentColor + "22" }]}>
+                <Feather name="trending-down" size={12} color={accentColor} />
+                <Text style={[styles.anxietyBadgeText, { color: accentColor, fontFamily: "Inter_500Medium" }]}>
                   −{change}
                 </Text>
               </View>
@@ -55,14 +62,14 @@ function SessionCard({
           style={({ pressed }) => [
             styles.replayBtn,
             {
-              backgroundColor: colors.primary + "18",
-              borderColor: colors.primary + "33",
+              backgroundColor: accentColor + "18",
+              borderColor: accentColor + "33",
               opacity: pressed ? 0.7 : 1,
             },
           ]}
         >
-          <Feather name="rotate-ccw" size={13} color={colors.primary} />
-          <Text style={[styles.replayBtnText, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+          <Feather name="rotate-ccw" size={13} color={accentColor} />
+          <Text style={[styles.replayBtnText, { color: accentColor, fontFamily: "Inter_600SemiBold" }]}>
             Replay
           </Text>
         </Pressable>
@@ -91,7 +98,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { sessions, setSetup, setScenarios } = useExposure();
+  const { sessions, setSetup, setScenarios, setSessionMode } = useExposure();
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
@@ -99,8 +106,15 @@ export default function HomeScreen() {
 
   const handleBegin = () => {
     setSetup({ situation: "", details: "", worstCase: "", fears: [], avoidances: [] });
+    setSessionMode("exposure");
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push("/situation");
+  };
+
+  const handleFeelItFully = () => {
+    setSessionMode("emotion");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push("/feel-emotion");
   };
 
   const handleReplay = (session: CompletedSession) => {
@@ -144,9 +158,26 @@ export default function HomeScreen() {
                 { backgroundColor: colors.primary, opacity: pressed ? 0.9 : 1 },
               ]}
             >
-              <Feather name="play" size={18} color={colors.primaryForeground} />
+              <Feather name="target" size={18} color={colors.primaryForeground} />
               <Text style={[styles.beginBtnText, { color: colors.primaryForeground, fontFamily: "Inter_600SemiBold" }]}>
-                Begin New Session
+                Exposure Session
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleFeelItFully}
+              style={({ pressed }) => [
+                styles.feelBtn,
+                {
+                  backgroundColor: "#7BA3C8" + "18",
+                  borderColor: "#7BA3C8" + "44",
+                  opacity: pressed ? 0.9 : 1,
+                },
+              ]}
+            >
+              <Feather name="heart" size={18} color="#7BA3C8" />
+              <Text style={[styles.feelBtnText, { color: "#7BA3C8", fontFamily: "Inter_600SemiBold" }]}>
+                Feel It Fully
               </Text>
             </Pressable>
 
@@ -224,9 +255,24 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     width: "100%",
     justifyContent: "center",
-    marginBottom: 24,
+    marginBottom: 10,
   },
   beginBtnText: {
+    fontSize: 17,
+  },
+  feelBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 28,
+    paddingVertical: 16,
+    borderRadius: 16,
+    width: "100%",
+    justifyContent: "center",
+    marginBottom: 24,
+    borderWidth: 1,
+  },
+  feelBtnText: {
     fontSize: 17,
   },
   infoCard: {
@@ -279,9 +325,24 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 8,
   },
+  sessionTitleRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  sessionModeIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+    flexShrink: 0,
+  },
   sessionSituation: {
     fontSize: 15,
     lineHeight: 21,
+    flex: 1,
   },
   sessionBottomRow: {
     flexDirection: "row",

@@ -20,7 +20,7 @@ const LEVEL_DURATION = 60;
 const NUM_LEVELS = 5;
 const TOTAL_DURATION = LEVEL_DURATION * NUM_LEVELS;
 
-const LEVEL_META = [
+const EXPOSURE_LEVEL_META = [
   { color: "#E8A87C", bgColor: "#0E0A07", breathInstruction: "Breathe slowly" },
   { color: "#E07B54", bgColor: "#120A06", breathInstruction: "Slow your breath" },
   { color: "#D05830", bgColor: "#140906", breathInstruction: "Breathe through it" },
@@ -28,13 +28,28 @@ const LEVEL_META = [
   { color: "#A03010", bgColor: "#100604", breathInstruction: "You're doing it" },
 ];
 
-// Fallback cues if no AI scenarios loaded
-const FALLBACK: ScenarioLevel[] = [
+const EMOTION_LEVEL_META = [
+  { color: "#7BA3C8", bgColor: "#06080F", breathInstruction: "Breathe into it" },
+  { color: "#6B7FBA", bgColor: "#07091A", breathInstruction: "Stay open" },
+  { color: "#7060AA", bgColor: "#0A0718", breathInstruction: "Let it come" },
+  { color: "#8050A0", bgColor: "#0C0618", breathInstruction: "Surrender" },
+  { color: "#9840A0", bgColor: "#0E0517", breathInstruction: "You're still here" },
+];
+
+const EXPOSURE_FALLBACK: ScenarioLevel[] = [
   { number: 1, name: "Approach", cue_a: "Place yourself at the edge of this situation. It's beginning. Don't run.", cue_b: "Notice the first wave of dread rising. Let it come.", cue_c: "Your body is responding. Good. Stay with it." },
   { number: 2, name: "Acknowledge", cue_a: "You are moving closer. The feared thing is becoming real.", cue_b: "Feel the full reality of what you fear. Don't cut the scene short.", cue_c: "The dread is rising. Maybe shame. Maybe panic. Stay." },
   { number: 3, name: "Inhabit", cue_a: "You are fully inside the situation now. Don't look away.", cue_b: "Imagine the feared outcome in detail. The loss. The humiliation. Stay.", cue_c: "Every part of you wants to escape. Don't. This is survivable." },
   { number: 4, name: "Challenge", cue_a: "The peak. Your chest is tight. Your mind is racing. Stay.", cue_b: "Even if the worst happened — you would still be here. Still breathing.", cue_c: "The wave is massive. And you haven't broken. Hold on." },
   { number: 5, name: "Confront", cue_a: "Final minute. No escape. No distraction. Just you and the fear.", cue_b: "Let the full flood happen. Every second you stay, the fear loses power.", cue_c: "You stayed. You faced it. You didn't run. That changes something permanently." },
+];
+
+const EMOTION_FALLBACK: ScenarioLevel[] = [
+  { number: 1, name: "Notice", cue_a: "It's already here. Feel where it lives in your body. Don't explain it — just locate it.", cue_b: "Notice the weight of it. The temperature. The tightness or hollowness. Stay with that.", cue_c: "You've been looking away from this. Don't look away now. It's just a feeling." },
+  { number: 2, name: "Open", cue_a: "Stop bracing against it. The resistance costs more than the feeling itself.", cue_b: "Let it get bigger. Don't shrink from it. You don't have to make it smaller.", cue_c: "Your chest may feel it now. Your throat. Your gut. Good. Don't minimize that." },
+  { number: 3, name: "Flood", cue_a: "Stop managing it. Open the door all the way. Let the full wave come.", cue_b: "You've been spending enormous energy keeping this at arm's length. Put the energy down.", cue_c: "The feeling is doing what feelings do — moving through. Let it move. Don't block it." },
+  { number: 4, name: "Surrender", cue_a: "Stop trying to understand it. Stop trying to fix it. Just feel it completely.", cue_b: "It's not going to eat you alive. But it needs to be fully felt. Stay here.", cue_c: "Every second you stay inside this without running, you prove something to yourself." },
+  { number: 5, name: "Present", cue_a: "You let it fully in. You are still here. You are still breathing.", cue_b: "This is what it means to be alive — to hold this completely and still exist.", cue_c: "You didn't die. You didn't break. You felt it. That changes what you know about yourself." },
 ];
 
 function padTime(n: number) {
@@ -44,12 +59,15 @@ function padTime(n: number) {
 export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setup, scenarios, setAnxietyBefore } = useExposure();
+  const { setup, scenarios, sessionMode, emotionName, setAnxietyBefore } = useExposure();
 
+  const isEmotionMode = sessionMode === "emotion";
+  const LEVEL_META = isEmotionMode ? EMOTION_LEVEL_META : EXPOSURE_LEVEL_META;
+  const FALLBACK = isEmotionMode ? EMOTION_FALLBACK : EXPOSURE_FALLBACK;
   const activeLevels = scenarios.length === NUM_LEVELS ? scenarios : FALLBACK;
 
   const [preSession, setPreSession] = useState(true);
-  const [preAnxiety, setPreAnxiety] = useState(7);
+  const [preAnxiety, setPreAnxiety] = useState(isEmotionMode ? 6 : 7);
   const [elapsed, setElapsed] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -73,7 +91,6 @@ export default function SessionScreen() {
   const totalProgress = Math.min(elapsed / TOTAL_DURATION, 1);
   const levelTimeLeft = LEVEL_DURATION - levelElapsed;
 
-  // Voice cue schedule: cue_a at +2s, cue_b at +22s, cue_c at +42s within each level
   const voiceSchedule: Array<{ elapsed: number; id: string; text: string }> = [];
   for (let li = 0; li < NUM_LEVELS; li++) {
     const base = li * LEVEL_DURATION;
@@ -83,7 +100,6 @@ export default function SessionScreen() {
     voiceSchedule.push({ elapsed: base + 42, id: `l${li}-c`, text: l.cue_c });
   }
 
-  // Background animation on level change
   useEffect(() => {
     Animated.timing(bgAnim, {
       toValue: currentLevelIndex,
@@ -92,7 +108,6 @@ export default function SessionScreen() {
     }).start();
   }, [currentLevelIndex]);
 
-  // Haptic on level transition
   useEffect(() => {
     if (prevLevelRef.current !== currentLevelIndex && currentLevelIndex > 0) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -112,7 +127,6 @@ export default function SessionScreen() {
     voiceAnimRef.current.start();
   };
 
-  // Fire voice cues
   useEffect(() => {
     if (preSession || isPaused || sessionDone) return;
     const cue = voiceSchedule.find((c) => c.elapsed === elapsed);
@@ -123,19 +137,21 @@ export default function SessionScreen() {
 
     if (!isMuted) {
       const levelFrac = currentLevelIndex / (NUM_LEVELS - 1);
-      const pitch = 1.0 - levelFrac * 0.25;
-      const rate = 0.78 + levelFrac * 0.06;
+      const pitch = isEmotionMode
+        ? 1.05 - levelFrac * 0.1
+        : 1.0 - levelFrac * 0.25;
+      const rate = isEmotionMode
+        ? 0.72 + levelFrac * 0.04
+        : 0.78 + levelFrac * 0.06;
       Speech.stop();
       Speech.speak(cue.text, { pitch, rate, language: "en-US" });
     }
   }, [elapsed, isPaused, sessionDone, isMuted]);
 
-  // Stop speech on pause
   useEffect(() => {
     if (isPaused) Speech.stop();
   }, [isPaused]);
 
-  // Main timer
   useEffect(() => {
     if (preSession || isPaused || sessionDone) return;
     const timer = setInterval(() => {
@@ -151,7 +167,6 @@ export default function SessionScreen() {
     return () => clearInterval(timer);
   }, [isPaused, sessionDone]);
 
-  // Auto-navigate after complete
   useEffect(() => {
     if (!sessionDone) return;
     const t = setTimeout(() => {
@@ -194,33 +209,38 @@ export default function SessionScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const preAccent = isEmotionMode ? "#7BA3C8" : "#E8A87C";
+  const preBg = isEmotionMode ? "#060A14" : "#0E0A07";
+
   if (preSession) {
     return (
-      <View style={[preStyles.root, { backgroundColor: "#0E0A07" }]}>
+      <View style={[preStyles.root, { backgroundColor: preBg }]}>
         <View style={[preStyles.inner, { paddingTop: topPad + 24, paddingBottom: bottomPad + 32 }]}>
           <View style={preStyles.top}>
             <Pressable onPress={() => router.back()} hitSlop={12}>
-              <Feather name="arrow-left" size={20} color="#E8A87C66" />
+              <Feather name="arrow-left" size={20} color={preAccent + "66"} />
             </Pressable>
           </View>
 
           <View style={preStyles.content}>
-            <View style={[preStyles.iconWrap, { borderColor: "#E8A87C33" }]}>
-              <Feather name="activity" size={28} color="#E8A87C" />
+            <View style={[preStyles.iconWrap, { borderColor: preAccent + "33" }]}>
+              <Feather name={isEmotionMode ? "heart" : "activity"} size={28} color={preAccent} />
             </View>
-            <Text style={[preStyles.heading, { color: "#E8A87C", fontFamily: "Inter_700Bold" }]}>
+            <Text style={[preStyles.heading, { color: preAccent, fontFamily: "Inter_700Bold" }]}>
               Before we begin
             </Text>
-            <Text style={[preStyles.sub, { color: "#E8A87C88", fontFamily: "Inter_400Regular" }]}>
-              Rate your anxiety right now, in this moment
+            <Text style={[preStyles.sub, { color: preAccent + "88", fontFamily: "Inter_400Regular" }]}>
+              {isEmotionMode
+                ? `Rate the intensity of ${emotionName || "this emotion"} right now`
+                : "Rate your anxiety right now, in this moment"}
             </Text>
 
             <View style={preStyles.scoreDisplay}>
-              <Text style={[preStyles.scoreNum, { color: "#E8A87C", fontFamily: "Inter_700Bold" }]}>
+              <Text style={[preStyles.scoreNum, { color: preAccent, fontFamily: "Inter_700Bold" }]}>
                 {preAnxiety}
               </Text>
-              <Text style={[preStyles.scoreLabel, { color: "#E8A87C66", fontFamily: "Inter_400Regular" }]}>
-                {preAnxiety <= 2 ? "minimal" : preAnxiety <= 4 ? "mild" : preAnxiety <= 6 ? "moderate" : preAnxiety <= 8 ? "high" : "extreme"}
+              <Text style={[preStyles.scoreLabel, { color: preAccent + "66", fontFamily: "Inter_400Regular" }]}>
+                {preAnxiety <= 2 ? (isEmotionMode ? "barely there" : "minimal") : preAnxiety <= 4 ? (isEmotionMode ? "present" : "mild") : preAnxiety <= 6 ? (isEmotionMode ? "heavy" : "moderate") : preAnxiety <= 8 ? (isEmotionMode ? "intense" : "high") : (isEmotionMode ? "overwhelming" : "extreme")}
               </Text>
             </View>
 
@@ -235,8 +255,8 @@ export default function SessionScreen() {
                   style={[
                     preStyles.dot,
                     {
-                      backgroundColor: n <= preAnxiety ? "#E8A87C" : "#2A2420",
-                      borderColor: n === preAnxiety ? "#E8A87C" : "#3A3020",
+                      backgroundColor: n <= preAnxiety ? preAccent : isEmotionMode ? "#0C1525" : "#2A2420",
+                      borderColor: n === preAnxiety ? preAccent : isEmotionMode ? "#1A2A3A" : "#3A3020",
                       width: n === preAnxiety ? 38 : 26,
                       height: n === preAnxiety ? 38 : 26,
                       borderRadius: n === preAnxiety ? 19 : 13,
@@ -245,7 +265,7 @@ export default function SessionScreen() {
                 >
                   <Text
                     style={{
-                      color: n <= preAnxiety ? "#0E0A07" : "#6A5A4A",
+                      color: n <= preAnxiety ? preBg : isEmotionMode ? "#3A5A7A" : "#6A5A4A",
                       fontFamily: "Inter_600SemiBold",
                       fontSize: n === preAnxiety ? 14 : 11,
                     }}
@@ -257,8 +277,10 @@ export default function SessionScreen() {
             </View>
 
             <View style={preStyles.sliderLabels}>
-              <Text style={[preStyles.sliderLabel, { color: "#E8A87C44", fontFamily: "Inter_400Regular" }]}>None</Text>
-              <Text style={[preStyles.sliderLabel, { color: "#E8A87C44", fontFamily: "Inter_400Regular" }]}>Extreme</Text>
+              <Text style={[preStyles.sliderLabel, { color: preAccent + "44", fontFamily: "Inter_400Regular" }]}>None</Text>
+              <Text style={[preStyles.sliderLabel, { color: preAccent + "44", fontFamily: "Inter_400Regular" }]}>
+                {isEmotionMode ? "Overwhelming" : "Extreme"}
+              </Text>
             </View>
           </View>
 
@@ -266,11 +288,11 @@ export default function SessionScreen() {
             onPress={handleBeginSession}
             style={({ pressed }) => [
               preStyles.beginBtn,
-              { backgroundColor: "#E8A87C", opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: preAccent, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <Feather name="play" size={18} color="#0E0A07" />
-            <Text style={[preStyles.beginBtnText, { color: "#0E0A07", fontFamily: "Inter_700Bold" }]}>
+            <Feather name="play" size={18} color={preBg} />
+            <Text style={[preStyles.beginBtnText, { color: preBg, fontFamily: "Inter_700Bold" }]}>
               Begin Session
             </Text>
           </Pressable>
@@ -281,7 +303,6 @@ export default function SessionScreen() {
 
   return (
     <Animated.View style={[styles.root, { backgroundColor: bgColor as any }]}>
-      {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
         <Pressable onPress={handleEndEarly} hitSlop={12}>
           <Feather name="x" size={22} color={meta.color + "AA"} />
@@ -291,7 +312,7 @@ export default function SessionScreen() {
             {level.name}
           </Text>
           <Text style={[styles.levelNum, { color: meta.color + "77", fontFamily: "Inter_400Regular" }]}>
-            Level {currentLevelIndex + 1} of {NUM_LEVELS}
+            Phase {currentLevelIndex + 1} of {NUM_LEVELS}
           </Text>
         </View>
         <View style={styles.headerRight}>
@@ -304,7 +325,6 @@ export default function SessionScreen() {
         </View>
       </View>
 
-      {/* Voice immersion card */}
       <Animated.View
         style={[
           styles.voiceCard,
@@ -326,7 +346,6 @@ export default function SessionScreen() {
         </Text>
       </Animated.View>
 
-      {/* Body */}
       <View style={styles.body}>
         <BreathCircle
           accentColor={meta.color}
@@ -338,17 +357,23 @@ export default function SessionScreen() {
           {padTime(Math.floor(levelTimeLeft / 60))}:{padTime(levelTimeLeft % 60)}
         </Text>
 
-        {setup.avoidances.length > 0 && (
+        {isEmotionMode ? (
+          <View style={[styles.avoidancePill, { borderColor: meta.color + "33" }]}>
+            <Feather name="heart" size={12} color={meta.color + "55"} />
+            <Text style={[styles.avoidanceText, { color: meta.color + "77", fontFamily: "Inter_400Regular" }]}>
+              Feel: {emotionName}
+            </Text>
+          </View>
+        ) : setup.avoidances.length > 0 ? (
           <View style={[styles.avoidancePill, { borderColor: meta.color + "33" }]}>
             <Feather name="shield-off" size={12} color={meta.color + "55"} />
             <Text style={[styles.avoidanceText, { color: meta.color + "77", fontFamily: "Inter_400Regular" }]}>
               Resist: {setup.avoidances[0]}
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
 
-      {/* Progress */}
       <View style={[styles.progressSection, { paddingBottom: bottomPad + 20 }]}>
         <View style={styles.levelDots}>
           {LEVEL_META.map((m, i) => (
@@ -357,7 +382,7 @@ export default function SessionScreen() {
               style={[
                 styles.levelDot,
                 {
-                  backgroundColor: i <= currentLevelIndex ? m.color : "#2A2420",
+                  backgroundColor: i <= currentLevelIndex ? m.color : isEmotionMode ? "#111828" : "#2A2420",
                   opacity: i === currentLevelIndex ? 1 : i < currentLevelIndex ? 0.5 : 0.2,
                   width: i === currentLevelIndex ? 22 : 8,
                 },
@@ -365,7 +390,7 @@ export default function SessionScreen() {
             />
           ))}
         </View>
-        <View style={[styles.progressTrack, { backgroundColor: "#2A2420" }]}>
+        <View style={[styles.progressTrack, { backgroundColor: isEmotionMode ? "#111828" : "#2A2420" }]}>
           <View
             style={[
               styles.progressFill,
@@ -373,7 +398,7 @@ export default function SessionScreen() {
             ]}
           />
         </View>
-        <Text style={[styles.totalTime, { color: "#3A3030", fontFamily: "Inter_400Regular" }]}>
+        <Text style={[styles.totalTime, { color: isEmotionMode ? "#1A2A3A" : "#3A3030", fontFamily: "Inter_400Regular" }]}>
           {padTime(Math.floor(elapsed / 60))}:{padTime(elapsed % 60)} / 5:00
         </Text>
       </View>

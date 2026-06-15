@@ -1,1 +1,2 @@
 - [Expo API proxy](expo-api-proxy.md) — Replit proxy sends ALL traffic to Expo's $PORT; api-server needs a thin Node proxy (dev-proxy.mjs) to be reachable from browser/native.
+- [FaceIt session modes](faceit-session-modes.md) — two parallel modes ('exposure' | 'emotion') share session/reflection screens; ExposureContext holds sessionMode + emotionName; emotion flow: feel-emotion → feel-script → session → reflection.
