@@ -19,9 +19,19 @@ export interface SessionSetup {
   avoidances: string[];
 }
 
+export interface ScenarioLevel {
+  number: number;
+  name: string;
+  cue_a: string;
+  cue_b: string;
+  cue_c: string;
+}
+
 interface ExposureContextType {
   setup: SessionSetup;
   setSetup: (setup: SessionSetup) => void;
+  scenarios: ScenarioLevel[];
+  setScenarios: (scenarios: ScenarioLevel[]) => void;
   sessions: CompletedSession[];
   saveSession: (session: Omit<CompletedSession, "id">) => Promise<void>;
   clearSetup: () => void;
@@ -36,6 +46,8 @@ const defaultSetup: SessionSetup = {
 const ExposureContext = createContext<ExposureContextType>({
   setup: defaultSetup,
   setSetup: () => {},
+  scenarios: [],
+  setScenarios: () => {},
   sessions: [],
   saveSession: async () => {},
   clearSetup: () => {},
@@ -45,6 +57,7 @@ const STORAGE_KEY = "@faceit_sessions";
 
 export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const [setup, setSetupState] = useState<SessionSetup>(defaultSetup);
+  const [scenarios, setScenariosState] = useState<ScenarioLevel[]>([]);
   const [sessions, setSessions] = useState<CompletedSession[]>([]);
 
   useEffect(() => {
@@ -61,8 +74,13 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
     setSetupState(s);
   }, []);
 
+  const setScenarios = useCallback((s: ScenarioLevel[]) => {
+    setScenariosState(s);
+  }, []);
+
   const clearSetup = useCallback(() => {
     setSetupState(defaultSetup);
+    setScenariosState([]);
   }, []);
 
   const saveSession = useCallback(async (session: Omit<CompletedSession, "id">) => {
@@ -74,7 +92,7 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   }, [sessions]);
 
   return (
-    <ExposureContext.Provider value={{ setup, setSetup, sessions, saveSession, clearSetup }}>
+    <ExposureContext.Provider value={{ setup, setSetup, scenarios, setScenarios, sessions, saveSession, clearSetup }}>
       {children}
     </ExposureContext.Provider>
   );

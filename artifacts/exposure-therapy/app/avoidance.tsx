@@ -44,7 +44,7 @@ export default function AvoidanceScreen() {
   const handleContinue = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setSetup({ ...setup, avoidances });
-    router.push("/session");
+    router.push("/scenario");
   };
 
   return (
