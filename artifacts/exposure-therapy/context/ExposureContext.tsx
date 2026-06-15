@@ -4,6 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 export interface CompletedSession {
   id: string;
   situation: string;
+  details?: string;
+  worstCase?: string;
   fears: string[];
   avoidances: string[];
   completedAt: string;
@@ -11,6 +13,7 @@ export interface CompletedSession {
   anxietyBefore: number;
   anxietyAfter: number;
   note: string;
+  scenarios?: ScenarioLevel[];
 }
 
 export interface SessionSetup {

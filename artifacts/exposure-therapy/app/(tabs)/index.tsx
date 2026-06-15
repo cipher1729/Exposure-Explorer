@@ -14,7 +14,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useExposure, type CompletedSession } from "@/context/ExposureContext";
 
-function SessionCard({ session }: { session: CompletedSession }) {
+function SessionCard({
+  session,
+  onReplay,
+}: {
+  session: CompletedSession;
+  onReplay: () => void;
+}) {
   const colors = useColors();
   const date = new Date(session.completedAt);
   const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -23,29 +29,60 @@ function SessionCard({ session }: { session: CompletedSession }) {
   return (
     <View style={[styles.sessionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.sessionCardTop}>
-        <Text style={[styles.sessionSituation, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
-          {session.situation}
-        </Text>
-        <Text style={[styles.sessionDate, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
-          {dateStr}
-        </Text>
-      </View>
-      <View style={styles.sessionCardBottom}>
-        <View style={styles.sessionMeta}>
-          <Feather name="layers" size={13} color={colors.mutedForeground} />
-          <Text style={[styles.sessionMetaText, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
-            {session.levelsCompleted}/5 levels
+        <View style={styles.sessionCardMeta}>
+          <Text style={[styles.sessionSituation, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]} numberOfLines={2}>
+            {session.situation}
           </Text>
-        </View>
-        {change > 0 && (
-          <View style={[styles.anxietyBadge, { backgroundColor: colors.primary + "22" }]}>
-            <Feather name="trending-down" size={12} color={colors.primary} />
-            <Text style={[styles.anxietyBadgeText, { color: colors.primary, fontFamily: "Inter_500Medium" }]}>
-              −{change} anxiety
-            </Text>
+          <View style={styles.sessionBottomRow}>
+            <View style={styles.sessionMeta}>
+              <Feather name="calendar" size={12} color={colors.mutedForeground} />
+              <Text style={[styles.sessionMetaText, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+                {dateStr}
+              </Text>
+            </View>
+            {change > 0 && (
+              <View style={[styles.anxietyBadge, { backgroundColor: colors.primary + "22" }]}>
+                <Feather name="trending-down" size={12} color={colors.primary} />
+                <Text style={[styles.anxietyBadgeText, { color: colors.primary, fontFamily: "Inter_500Medium" }]}>
+                  −{change}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
+        </View>
+        <Pressable
+          onPress={onReplay}
+          style={({ pressed }) => [
+            styles.replayBtn,
+            {
+              backgroundColor: colors.primary + "18",
+              borderColor: colors.primary + "33",
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
+        >
+          <Feather name="rotate-ccw" size={13} color={colors.primary} />
+          <Text style={[styles.replayBtnText, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+            Replay
+          </Text>
+        </Pressable>
       </View>
+      {session.fears.length > 0 && (
+        <View style={styles.fearsRow}>
+          {session.fears.slice(0, 2).map((f, i) => (
+            <View key={i} style={[styles.fearChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+              <Text style={[styles.fearChipText, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
+                {f}
+              </Text>
+            </View>
+          ))}
+          {session.fears.length > 2 && (
+            <Text style={[styles.fearsMore, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+              +{session.fears.length - 2} more
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -54,16 +91,29 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { sessions, setSetup } = useExposure();
+  const { sessions, setSetup, setScenarios } = useExposure();
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
 
   const handleBegin = () => {
-    setSetup({ situation: "", fears: [], avoidances: [] });
+    setSetup({ situation: "", details: "", worstCase: "", fears: [], avoidances: [] });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push("/situation");
+  };
+
+  const handleReplay = (session: CompletedSession) => {
+    setSetup({
+      situation: session.situation,
+      details: session.details ?? "",
+      worstCase: session.worstCase ?? "",
+      fears: session.fears,
+      avoidances: session.avoidances,
+    });
+    setScenarios(session.scenarios ?? []);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push("/session");
   };
 
   return (
@@ -128,7 +178,7 @@ export default function HomeScreen() {
             )}
           </View>
         }
-        renderItem={({ item }) => <SessionCard session={item} />}
+        renderItem={({ item }) => <SessionCard session={item} onReplay={() => handleReplay(item)} />}
         ListEmptyComponent={null}
         showsVerticalScrollIndicator={false}
       />
@@ -222,22 +272,21 @@ const styles = StyleSheet.create({
   },
   sessionCardTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 10,
+    alignItems: "center",
+    gap: 12,
+  },
+  sessionCardMeta: {
+    flex: 1,
+    gap: 8,
   },
   sessionSituation: {
     fontSize: 15,
-    flex: 1,
-    marginRight: 8,
+    lineHeight: 21,
   },
-  sessionDate: {
-    fontSize: 12,
-  },
-  sessionCardBottom: {
+  sessionBottomRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
   },
   sessionMeta: {
     flexDirection: "row",
@@ -245,17 +294,53 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   sessionMetaText: {
-    fontSize: 13,
+    fontSize: 12,
   },
   anxietyBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 20,
   },
   anxietyBadgeText: {
     fontSize: 12,
+  },
+  replayBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: "center",
+  },
+  replayBtnText: {
+    fontSize: 13,
+  },
+  fearsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "transparent",
+  },
+  fearChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    maxWidth: 160,
+  },
+  fearChipText: {
+    fontSize: 12,
+  },
+  fearsMore: {
+    fontSize: 12,
+    alignSelf: "center",
   },
 });

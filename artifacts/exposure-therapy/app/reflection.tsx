@@ -99,7 +99,7 @@ export default function ReflectionScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setup, saveSession, clearSetup, anxietyBefore: capturedBefore } = useExposure();
+  const { setup, scenarios, saveSession, clearSetup, anxietyBefore: capturedBefore } = useExposure();
 
   const [anxietyBefore, setAnxietyBefore] = useState(capturedBefore ?? 7);
   const [anxietyAfter, setAnxietyAfter] = useState(capturedBefore !== null ? Math.max(0, capturedBefore - 2) : 4);
@@ -119,6 +119,8 @@ export default function ReflectionScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await saveSession({
       situation: setup.situation,
+      details: setup.details,
+      worstCase: setup.worstCase,
       fears: setup.fears,
       avoidances: setup.avoidances,
       completedAt: new Date().toISOString(),
@@ -126,6 +128,7 @@ export default function ReflectionScreen() {
       anxietyBefore,
       anxietyAfter,
       note,
+      scenarios: scenarios.length > 0 ? scenarios : undefined,
     });
     clearSetup();
     router.replace("/(tabs)");
