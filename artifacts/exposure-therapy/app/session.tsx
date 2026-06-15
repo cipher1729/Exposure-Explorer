@@ -23,10 +23,77 @@ const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
 
 type BgSound = "none" | "rain" | "ambient";
 
-const BG_AUDIO: Record<Exclude<BgSound, "none">, string> = {
+type BgMusicController = {
+  setVolume: (v: number) => void;
+  stop: () => void;
+};
+
+const BG_VOLUME = 0.18;
+
+const BG_AUDIO_NATIVE: Record<Exclude<BgSound, "none">, string> = {
   rain: "https://cdn.freesound.org/previews/531/531953_7109744-lq.mp3",
   ambient: "https://cdn.freesound.org/previews/603/603779_5674468-lq.mp3",
 };
+
+async function createBgMusicController(
+  type: Exclude<BgSound, "none">
+): Promise<BgMusicController | null> {
+  if (Platform.OS === "web") {
+    const AudioCtx =
+      (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return null;
+    const ctx = new AudioCtx() as AudioContext;
+    const gain = ctx.createGain();
+    gain.gain.value = BG_VOLUME;
+    gain.connect(ctx.destination);
+
+    if (type === "rain") {
+      const rate = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, rate * 3, rate);
+      const d = buf.getChannelData(0);
+      let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759;
+        b2=0.96900*b2+w*0.1538520; b3=0.86650*b3+w*0.3104856;
+        b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+        d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)/7; b6=w*0.115926;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const filt = ctx.createBiquadFilter();
+      filt.type = "lowpass"; filt.frequency.value = 700;
+      src.connect(filt); filt.connect(gain); src.start();
+      return {
+        setVolume: (v) => gain.gain.setTargetAtTime(v, ctx.currentTime, 0.25),
+        stop: () => { try { src.stop(); ctx.close(); } catch {} },
+      };
+    } else {
+      const freqs = [174.6, 174.3, 87.3];
+      const oscs: OscillatorNode[] = freqs.map((f, i) => {
+        const osc = ctx.createOscillator();
+        osc.type = "sine"; osc.frequency.value = f;
+        const og = ctx.createGain(); og.gain.value = i === 2 ? 0.15 : 0.425;
+        osc.connect(og); og.connect(gain); osc.start();
+        return osc;
+      });
+      return {
+        setVolume: (v) => gain.gain.setTargetAtTime(v, ctx.currentTime, 0.4),
+        stop: () => { try { oscs.forEach(o => o.stop()); ctx.close(); } catch {} },
+      };
+    }
+  } else {
+    const url = BG_AUDIO_NATIVE[type];
+    const { sound } = await Audio.Sound.createAsync(
+      { uri: url },
+      { shouldPlay: true, isLooping: true, volume: BG_VOLUME }
+    );
+    return {
+      setVolume: (v) => sound.setVolumeAsync(v).catch(() => {}),
+      stop: () => { sound.stopAsync().catch(() => {}); sound.unloadAsync().catch(() => {}); },
+    };
+  }
+}
 
 const LEVEL_DURATION = 60;
 const NUM_LEVELS = 5;
@@ -94,13 +161,19 @@ export default function SessionScreen() {
   const voiceOpacity = useRef(new Animated.Value(0)).current;
   const voiceAnimRef = useRef<any>(null);
   const activeSoundRef = useRef<any>(null);
-  const bgMusicRef = useRef<any>(null);
+  const bgMusicRef = useRef<BgMusicController | null>(null);
+
+  const unduckBg = useCallback(() => {
+    setTimeout(() => bgMusicRef.current?.setVolume(BG_VOLUME), 400);
+  }, []);
 
   const playAICue = useCallback(async (text: string) => {
     try {
       const url = `${API_BASE}/tts?text=${encodeURIComponent(text)}&voice=nova`;
       if (Platform.OS === "web") {
         const audio = new (window as any).Audio(url);
+        audio.onended = () => bgMusicRef.current?.setVolume(BG_VOLUME);
+        audio.onerror = () => bgMusicRef.current?.setVolume(BG_VOLUME);
         audio.play();
         return;
       }
@@ -113,14 +186,16 @@ export default function SessionScreen() {
       activeSoundRef.current = sound;
       sound.setOnPlaybackStatusUpdate((status: any) => {
         if (status.isLoaded && status.didJustFinish) {
+          bgMusicRef.current?.setVolume(BG_VOLUME);
           sound.unloadAsync().catch(() => {});
           if (activeSoundRef.current === sound) activeSoundRef.current = null;
         }
       });
     } catch {
+      bgMusicRef.current?.setVolume(BG_VOLUME);
       Speech.speak(text);
     }
-  }, []);
+  }, [unduckBg]);
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
@@ -178,6 +253,7 @@ export default function SessionScreen() {
     showVoiceDisplay(cue.text);
 
     if (!isMuted) {
+      bgMusicRef.current?.setVolume(0);
       if (voiceMode === "ai") {
         playAICue(cue.text);
       } else {
@@ -189,51 +265,26 @@ export default function SessionScreen() {
           ? 0.72 + levelFrac * 0.04
           : 0.78 + levelFrac * 0.06;
         Speech.stop();
-        Speech.speak(cue.text, { pitch, rate, language: "en-US" });
+        Speech.speak(cue.text, {
+          pitch, rate, language: "en-US",
+          onDone: () => bgMusicRef.current?.setVolume(BG_VOLUME),
+          onError: () => bgMusicRef.current?.setVolume(BG_VOLUME),
+        });
       }
+    } else {
+      // Muted — no cue but still show display; don't duck
     }
   }, [elapsed, isPaused, sessionDone, isMuted, voiceMode]);
-
-  useEffect(() => {
-    if (preSession || bgSoundChoice === "none") return;
-    let mounted = true;
-    const url = BG_AUDIO[bgSoundChoice as Exclude<BgSound, "none">];
-    if (Platform.OS === "web") {
-      const audio = new (window as any).Audio(url);
-      audio.loop = true;
-      audio.volume = 0.22;
-      audio.play().catch(() => {});
-      bgMusicRef.current = audio;
-    } else {
-      Audio.Sound.createAsync({ uri: url }, { shouldPlay: true, isLooping: true, volume: 0.22 })
-        .then(({ sound }) => { if (mounted) bgMusicRef.current = sound; })
-        .catch(() => {});
-    }
-    return () => {
-      mounted = false;
-      if (Platform.OS === "web") { bgMusicRef.current?.pause(); }
-      else { bgMusicRef.current?.stopAsync().catch(() => {}); bgMusicRef.current?.unloadAsync().catch(() => {}); }
-      bgMusicRef.current = null;
-    };
-  }, [preSession, bgSoundChoice]);
-
-  useEffect(() => {
-    if (bgSoundChoice === "none" || !bgMusicRef.current) return;
-    if (isPaused) {
-      if (Platform.OS === "web") bgMusicRef.current?.pause();
-      else bgMusicRef.current?.pauseAsync().catch(() => {});
-    } else {
-      if (Platform.OS === "web") bgMusicRef.current?.play().catch(() => {});
-      else bgMusicRef.current?.playAsync().catch(() => {});
-    }
-  }, [isPaused, bgSoundChoice]);
 
   useEffect(() => {
     if (isPaused) {
       Speech.stop();
       activeSoundRef.current?.stopAsync().catch(() => {});
+      bgMusicRef.current?.setVolume(0);
+    } else if (!preSession) {
+      bgMusicRef.current?.setVolume(BG_VOLUME);
     }
-  }, [isPaused]);
+  }, [isPaused, preSession]);
 
   useEffect(() => {
     if (preSession || isPaused || sessionDone) return;
@@ -263,8 +314,8 @@ export default function SessionScreen() {
     Speech.stop();
     activeSoundRef.current?.stopAsync().catch(() => {});
     activeSoundRef.current?.unloadAsync().catch(() => {});
-    if (Platform.OS === "web") bgMusicRef.current?.pause();
-    else { bgMusicRef.current?.stopAsync().catch(() => {}); bgMusicRef.current?.unloadAsync().catch(() => {}); }
+    bgMusicRef.current?.stop();
+    bgMusicRef.current = null;
   }, []);
 
   const bgColor = bgAnim.interpolate({
@@ -274,6 +325,11 @@ export default function SessionScreen() {
 
   const handleBeginSession = () => {
     setAnxietyBefore(preAnxiety);
+    if (bgSoundChoice !== "none") {
+      createBgMusicController(bgSoundChoice as Exclude<BgSound, "none">)
+        .then((ctrl) => { if (ctrl) bgMusicRef.current = ctrl; })
+        .catch(() => {});
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setPreSession(false);
   };
@@ -281,8 +337,8 @@ export default function SessionScreen() {
   const stopAllAudio = () => {
     Speech.stop();
     activeSoundRef.current?.stopAsync().catch(() => {});
-    if (Platform.OS === "web") bgMusicRef.current?.pause();
-    else bgMusicRef.current?.stopAsync().catch(() => {});
+    bgMusicRef.current?.stop();
+    bgMusicRef.current = null;
   };
 
   const handleEndEarly = () => {
