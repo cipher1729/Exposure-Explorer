@@ -16,6 +16,52 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useExposure } from "@/context/ExposureContext";
 
+type RecordingField = "details" | "worstCase" | null;
+
+function useSpeechInput(
+  setDetails: (v: string | ((p: string) => string)) => void,
+  setWorstCase: (v: string | ((p: string) => string)) => void
+) {
+  const [isRecording, setIsRecording] = useState<RecordingField>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const toggle = (field: "details" | "worstCase") => {
+    if (Platform.OS !== "web") return;
+    const SR =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+
+    if (isRecording === field) {
+      recognitionRef.current?.stop();
+      setIsRecording(null);
+      return;
+    }
+    recognitionRef.current?.stop();
+
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = false;
+    r.lang = "en-US";
+    r.onresult = (e: any) => {
+      const text = Array.from(e.results as any[])
+        .slice(e.resultIndex)
+        .map((res: any) => res[0].transcript)
+        .join(" ")
+        .trim();
+      if (field === "details") setDetails((p) => (p ? p + " " + text : text));
+      else setWorstCase((p) => (p ? p + " " + text : text));
+    };
+    r.onerror = () => setIsRecording(null);
+    r.onend = () => setIsRecording(null);
+    recognitionRef.current = r;
+    r.start();
+    setIsRecording(field);
+  };
+
+  return { isRecording, toggle };
+}
+
 export default function DetailsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -26,6 +72,7 @@ export default function DetailsScreen() {
   const [worstCase, setWorstCase] = useState(setup.worstCase);
 
   const worstCaseRef = useRef<TextInput>(null);
+  const { isRecording, toggle: toggleMic } = useSpeechInput(setDetails, setWorstCase);
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
@@ -37,7 +84,7 @@ export default function DetailsScreen() {
     if (!canContinue) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSetup({ ...setup, details: details.trim(), worstCase: worstCase.trim() });
-    router.push("/fears");
+    router.push("/avoidance");
   };
 
   return (
@@ -58,7 +105,7 @@ export default function DetailsScreen() {
         </Pressable>
 
         <View style={styles.stepBadge}>
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <View
               key={i}
               style={[
@@ -87,11 +134,35 @@ export default function DetailsScreen() {
         </Text>
 
         <View style={styles.fieldGroup}>
-          <View style={styles.fieldLabel}>
-            <Feather name="file-text" size={14} color={colors.primary} />
-            <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
-              What's happening?
-            </Text>
+          <View style={styles.fieldLabelRow}>
+            <View style={styles.fieldLabel}>
+              <Feather name="file-text" size={14} color={colors.primary} />
+              <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+                What's happening?
+              </Text>
+            </View>
+            {isWeb && (
+              <Pressable
+                onPress={() => toggleMic("details")}
+                style={[
+                  styles.micBtn,
+                  {
+                    backgroundColor: isRecording === "details" ? colors.primary : colors.card,
+                    borderColor: isRecording === "details" ? colors.primary : colors.border,
+                  },
+                ]}
+                hitSlop={8}
+              >
+                <Feather
+                  name={isRecording === "details" ? "mic-off" : "mic"}
+                  size={14}
+                  color={isRecording === "details" ? colors.primaryForeground : colors.mutedForeground}
+                />
+                <Text style={[styles.micBtnText, { color: isRecording === "details" ? colors.primaryForeground : colors.mutedForeground, fontFamily: "Inter_500Medium" }]}>
+                  {isRecording === "details" ? "Stop" : "Dictate"}
+                </Text>
+              </Pressable>
+            )}
           </View>
           <Text style={[styles.fieldHint, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
             Include specifics — dates, numbers, what's already been tried, who's involved.
@@ -100,8 +171,8 @@ export default function DetailsScreen() {
             style={[
               styles.textArea,
               {
-                backgroundColor: colors.card,
-                borderColor: details.length > 0 ? colors.primary + "66" : colors.border,
+                backgroundColor: isRecording === "details" ? colors.primary + "08" : colors.card,
+                borderColor: isRecording === "details" ? colors.primary : details.length > 0 ? colors.primary + "66" : colors.border,
                 color: colors.foreground,
                 fontFamily: "Inter_400Regular",
               },
@@ -123,11 +194,35 @@ export default function DetailsScreen() {
         </View>
 
         <View style={[styles.fieldGroup, { marginTop: 8 }]}>
-          <View style={styles.fieldLabel}>
-            <Feather name="alert-triangle" size={14} color={colors.accent} />
-            <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
-              What's the worst outcome you're imagining?
-            </Text>
+          <View style={styles.fieldLabelRow}>
+            <View style={styles.fieldLabel}>
+              <Feather name="alert-triangle" size={14} color={colors.accent} />
+              <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+                What's the worst outcome you're imagining?
+              </Text>
+            </View>
+            {isWeb && (
+              <Pressable
+                onPress={() => toggleMic("worstCase")}
+                style={[
+                  styles.micBtn,
+                  {
+                    backgroundColor: isRecording === "worstCase" ? colors.primary : colors.card,
+                    borderColor: isRecording === "worstCase" ? colors.primary : colors.border,
+                  },
+                ]}
+                hitSlop={8}
+              >
+                <Feather
+                  name={isRecording === "worstCase" ? "mic-off" : "mic"}
+                  size={14}
+                  color={isRecording === "worstCase" ? colors.primaryForeground : colors.mutedForeground}
+                />
+                <Text style={[styles.micBtnText, { color: isRecording === "worstCase" ? colors.primaryForeground : colors.mutedForeground, fontFamily: "Inter_500Medium" }]}>
+                  {isRecording === "worstCase" ? "Stop" : "Dictate"}
+                </Text>
+              </Pressable>
+            )}
           </View>
           <Text style={[styles.fieldHint, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
             Optional — but naming the catastrophe makes the session more powerful.
@@ -138,8 +233,8 @@ export default function DetailsScreen() {
               styles.textArea,
               styles.textAreaShort,
               {
-                backgroundColor: colors.card,
-                borderColor: worstCase.length > 0 ? colors.accent + "66" : colors.border,
+                backgroundColor: isRecording === "worstCase" ? colors.primary + "08" : colors.card,
+                borderColor: isRecording === "worstCase" ? colors.primary : worstCase.length > 0 ? colors.accent + "66" : colors.border,
                 color: colors.foreground,
                 fontFamily: "Inter_400Regular",
               },
@@ -226,8 +321,19 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, lineHeight: 36, marginBottom: 10 },
   subtitle: { fontSize: 15, lineHeight: 22, marginBottom: 28 },
   fieldGroup: { marginBottom: 20 },
-  fieldLabel: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+  fieldLabelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
+  fieldLabel: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   fieldLabelText: { fontSize: 15 },
+  micBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  micBtnText: { fontSize: 12 },
   fieldHint: { fontSize: 13, lineHeight: 19, marginBottom: 10 },
   textArea: {
     borderWidth: 1.5,

@@ -65,15 +65,15 @@ export default function AvoidanceScreen() {
         </Pressable>
 
         <View style={styles.stepBadge}>
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <View
               key={i}
               style={[
                 styles.stepDot,
                 {
                   backgroundColor: colors.primary,
-                  width: i === 3 ? 20 : 8,
-                  opacity: i === 3 ? 1 : 0.45,
+                  width: i === 2 ? 20 : 8,
+                  opacity: i === 2 ? 1 : 0.45,
                 },
               ]}
             />

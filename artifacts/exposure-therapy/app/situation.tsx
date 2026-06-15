@@ -62,7 +62,7 @@ export default function SituationScreen() {
   const handleContinue = () => {
     if (!activeSituation) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setSetup({ ...setup, situation: activeSituation, details: "", worstCase: "" });
+    setSetup({ ...setup, situation: activeSituation, details: "", worstCase: "", fears: [] });
     router.push("/details");
   };
 
@@ -88,7 +88,7 @@ export default function SituationScreen() {
         </Pressable>
 
         <View style={styles.stepBadge}>
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2].map((i) => (
             <View
               key={i}
               style={[
