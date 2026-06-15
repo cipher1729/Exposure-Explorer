@@ -25,8 +25,12 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="situation" options={{ headerShown: false }} />
+      <Stack.Screen name="details" options={{ headerShown: false }} />
       <Stack.Screen name="fears" options={{ headerShown: false }} />
       <Stack.Screen name="avoidance" options={{ headerShown: false }} />
+      <Stack.Screen name="scenario" options={{ headerShown: false }} />
+      <Stack.Screen name="feel-emotion" options={{ headerShown: false }} />
+      <Stack.Screen name="feel-script" options={{ headerShown: false }} />
       <Stack.Screen
         name="session"
         options={{ headerShown: false, gestureEnabled: false }}

@@ -29,7 +29,17 @@ function SessionCard({
   const accentColor = isEmotion ? "#7BA3C8" : colors.primary;
 
   return (
-    <View style={[styles.sessionCard, { backgroundColor: colors.card, borderColor: isEmotion ? "#7BA3C822" : colors.border }]}>
+    <Pressable
+      onPress={onReplay}
+      style={({ pressed }) => [
+        styles.sessionCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: isEmotion ? "#7BA3C833" : colors.border,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
       <View style={styles.sessionCardTop}>
         <View style={styles.sessionCardMeta}>
           <View style={styles.sessionTitleRow}>
@@ -57,25 +67,15 @@ function SessionCard({
             )}
           </View>
         </View>
-        <Pressable
-          onPress={onReplay}
-          style={({ pressed }) => [
-            styles.replayBtn,
-            {
-              backgroundColor: accentColor + "18",
-              borderColor: accentColor + "33",
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
+        <View style={[styles.replayBtn, { backgroundColor: accentColor + "18", borderColor: accentColor + "33" }]}>
           <Feather name="rotate-ccw" size={13} color={accentColor} />
           <Text style={[styles.replayBtnText, { color: accentColor, fontFamily: "Inter_600SemiBold" }]}>
             Replay
           </Text>
-        </Pressable>
+        </View>
       </View>
       {session.fears.length > 0 && (
-        <View style={styles.fearsRow}>
+        <View style={[styles.fearsRow, { borderTopColor: colors.border }]}>
           {session.fears.slice(0, 2).map((f, i) => (
             <View key={i} style={[styles.fearChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
               <Text style={[styles.fearChipText, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
@@ -90,7 +90,7 @@ function SessionCard({
           )}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 

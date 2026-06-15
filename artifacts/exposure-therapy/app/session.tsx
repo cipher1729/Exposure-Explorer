@@ -165,7 +165,7 @@ export default function SessionScreen() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isPaused, sessionDone]);
+  }, [preSession, isPaused, sessionDone]);
 
   useEffect(() => {
     if (!sessionDone) return;
