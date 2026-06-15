@@ -44,10 +44,12 @@ function padTime(n: number) {
 export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setup, scenarios } = useExposure();
+  const { setup, scenarios, setAnxietyBefore } = useExposure();
 
   const activeLevels = scenarios.length === NUM_LEVELS ? scenarios : FALLBACK;
 
+  const [preSession, setPreSession] = useState(true);
+  const [preAnxiety, setPreAnxiety] = useState(7);
   const [elapsed, setElapsed] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -112,7 +114,7 @@ export default function SessionScreen() {
 
   // Fire voice cues
   useEffect(() => {
-    if (isPaused || sessionDone) return;
+    if (preSession || isPaused || sessionDone) return;
     const cue = voiceSchedule.find((c) => c.elapsed === elapsed);
     if (!cue || spokenRef.current.has(cue.id)) return;
     spokenRef.current.add(cue.id);
@@ -135,7 +137,7 @@ export default function SessionScreen() {
 
   // Main timer
   useEffect(() => {
-    if (isPaused || sessionDone) return;
+    if (preSession || isPaused || sessionDone) return;
     const timer = setInterval(() => {
       setElapsed((prev) => {
         if (prev + 1 >= TOTAL_DURATION) {
@@ -166,6 +168,12 @@ export default function SessionScreen() {
     outputRange: LEVEL_META.map((m) => m.bgColor),
   });
 
+  const handleBeginSession = () => {
+    setAnxietyBefore(preAnxiety);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setPreSession(false);
+  };
+
   const handleEndEarly = () => {
     Speech.stop();
     if (Platform.OS === "web") { router.replace("/reflection"); return; }
@@ -185,6 +193,91 @@ export default function SessionScreen() {
     setIsPaused((p) => !p);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
+
+  if (preSession) {
+    return (
+      <View style={[preStyles.root, { backgroundColor: "#0E0A07" }]}>
+        <View style={[preStyles.inner, { paddingTop: topPad + 24, paddingBottom: bottomPad + 32 }]}>
+          <View style={preStyles.top}>
+            <Pressable onPress={() => router.back()} hitSlop={12}>
+              <Feather name="arrow-left" size={20} color="#E8A87C66" />
+            </Pressable>
+          </View>
+
+          <View style={preStyles.content}>
+            <View style={[preStyles.iconWrap, { borderColor: "#E8A87C33" }]}>
+              <Feather name="activity" size={28} color="#E8A87C" />
+            </View>
+            <Text style={[preStyles.heading, { color: "#E8A87C", fontFamily: "Inter_700Bold" }]}>
+              Before we begin
+            </Text>
+            <Text style={[preStyles.sub, { color: "#E8A87C88", fontFamily: "Inter_400Regular" }]}>
+              Rate your anxiety right now, in this moment
+            </Text>
+
+            <View style={preStyles.scoreDisplay}>
+              <Text style={[preStyles.scoreNum, { color: "#E8A87C", fontFamily: "Inter_700Bold" }]}>
+                {preAnxiety}
+              </Text>
+              <Text style={[preStyles.scoreLabel, { color: "#E8A87C66", fontFamily: "Inter_400Regular" }]}>
+                {preAnxiety <= 2 ? "minimal" : preAnxiety <= 4 ? "mild" : preAnxiety <= 6 ? "moderate" : preAnxiety <= 8 ? "high" : "extreme"}
+              </Text>
+            </View>
+
+            <View style={preStyles.sliderRow}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                <Pressable
+                  key={n}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setPreAnxiety(n);
+                  }}
+                  style={[
+                    preStyles.dot,
+                    {
+                      backgroundColor: n <= preAnxiety ? "#E8A87C" : "#2A2420",
+                      borderColor: n === preAnxiety ? "#E8A87C" : "#3A3020",
+                      width: n === preAnxiety ? 38 : 26,
+                      height: n === preAnxiety ? 38 : 26,
+                      borderRadius: n === preAnxiety ? 19 : 13,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: n <= preAnxiety ? "#0E0A07" : "#6A5A4A",
+                      fontFamily: "Inter_600SemiBold",
+                      fontSize: n === preAnxiety ? 14 : 11,
+                    }}
+                  >
+                    {n}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={preStyles.sliderLabels}>
+              <Text style={[preStyles.sliderLabel, { color: "#E8A87C44", fontFamily: "Inter_400Regular" }]}>None</Text>
+              <Text style={[preStyles.sliderLabel, { color: "#E8A87C44", fontFamily: "Inter_400Regular" }]}>Extreme</Text>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={handleBeginSession}
+            style={({ pressed }) => [
+              preStyles.beginBtn,
+              { backgroundColor: "#E8A87C", opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Feather name="play" size={18} color="#0E0A07" />
+            <Text style={[preStyles.beginBtnText, { color: "#0E0A07", fontFamily: "Inter_700Bold" }]}>
+              Begin Session
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <Animated.View style={[styles.root, { backgroundColor: bgColor as any }]}>
@@ -287,6 +380,55 @@ export default function SessionScreen() {
     </Animated.View>
   );
 }
+
+const preStyles = StyleSheet.create({
+  root: { flex: 1 },
+  inner: { flex: 1, paddingHorizontal: 24 },
+  top: { marginBottom: 8 },
+  content: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+  iconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  heading: { fontSize: 26, letterSpacing: -0.5 },
+  sub: { fontSize: 14, textAlign: "center", lineHeight: 22, marginBottom: 8 },
+  scoreDisplay: { alignItems: "center", marginBottom: 4 },
+  scoreNum: { fontSize: 64, lineHeight: 72 },
+  scoreLabel: { fontSize: 13, letterSpacing: 1, textTransform: "uppercase" },
+  sliderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: "100%",
+  },
+  dot: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+  },
+  sliderLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    marginTop: -4,
+  },
+  sliderLabel: { fontSize: 11 },
+  beginBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 18,
+    borderRadius: 18,
+    marginTop: 8,
+  },
+  beginBtnText: { fontSize: 17 },
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

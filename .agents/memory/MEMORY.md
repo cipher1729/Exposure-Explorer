@@ -1,0 +1,1 @@
+- [Expo API proxy](expo-api-proxy.md) — Replit proxy sends ALL traffic to Expo's $PORT; api-server needs a thin Node proxy (dev-proxy.mjs) to be reachable from browser/native.

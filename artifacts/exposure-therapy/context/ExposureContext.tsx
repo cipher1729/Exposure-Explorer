@@ -34,6 +34,8 @@ interface ExposureContextType {
   setSetup: (setup: SessionSetup) => void;
   scenarios: ScenarioLevel[];
   setScenarios: (scenarios: ScenarioLevel[]) => void;
+  anxietyBefore: number | null;
+  setAnxietyBefore: (n: number) => void;
   sessions: CompletedSession[];
   saveSession: (session: Omit<CompletedSession, "id">) => Promise<void>;
   clearSetup: () => void;
@@ -52,6 +54,8 @@ const ExposureContext = createContext<ExposureContextType>({
   setSetup: () => {},
   scenarios: [],
   setScenarios: () => {},
+  anxietyBefore: null,
+  setAnxietyBefore: () => {},
   sessions: [],
   saveSession: async () => {},
   clearSetup: () => {},
@@ -62,6 +66,7 @@ const STORAGE_KEY = "@faceit_sessions";
 export function ExposureProvider({ children }: { children: React.ReactNode }) {
   const [setup, setSetupState] = useState<SessionSetup>(defaultSetup);
   const [scenarios, setScenariosState] = useState<ScenarioLevel[]>([]);
+  const [anxietyBefore, setAnxietyBeforeState] = useState<number | null>(null);
   const [sessions, setSessions] = useState<CompletedSession[]>([]);
 
   useEffect(() => {
@@ -74,10 +79,12 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
 
   const setSetup = useCallback((s: SessionSetup) => setSetupState(s), []);
   const setScenarios = useCallback((s: ScenarioLevel[]) => setScenariosState(s), []);
+  const setAnxietyBefore = useCallback((n: number) => setAnxietyBeforeState(n), []);
 
   const clearSetup = useCallback(() => {
     setSetupState(defaultSetup);
     setScenariosState([]);
+    setAnxietyBeforeState(null);
   }, []);
 
   const saveSession = useCallback(async (session: Omit<CompletedSession, "id">) => {
@@ -89,7 +96,7 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   }, [sessions]);
 
   return (
-    <ExposureContext.Provider value={{ setup, setSetup, scenarios, setScenarios, sessions, saveSession, clearSetup }}>
+    <ExposureContext.Provider value={{ setup, setSetup, scenarios, setScenarios, anxietyBefore, setAnxietyBefore, sessions, saveSession, clearSetup }}>
       {children}
     </ExposureContext.Provider>
   );

@@ -99,13 +99,14 @@ export default function ReflectionScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setup, saveSession, clearSetup } = useExposure();
+  const { setup, saveSession, clearSetup, anxietyBefore: capturedBefore } = useExposure();
 
-  const [anxietyBefore, setAnxietyBefore] = useState(7);
-  const [anxietyAfter, setAnxietyAfter] = useState(4);
+  const [anxietyBefore, setAnxietyBefore] = useState(capturedBefore ?? 7);
+  const [anxietyAfter, setAnxietyAfter] = useState(capturedBefore !== null ? Math.max(0, capturedBefore - 2) : 4);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const hasCapturedBefore = capturedBefore !== null;
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
   const bottomPad = isWeb ? 34 : insets.bottom;
@@ -177,22 +178,45 @@ export default function ReflectionScreen() {
           </View>
         )}
 
-        <View style={[styles.section, { borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
-            Anxiety before
-          </Text>
-          <Text style={[styles.sectionSub, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
-            How anxious were you at the start?
-          </Text>
-          <AnxietySlider value={anxietyBefore} onChange={setAnxietyBefore} color={colors.destructive} />
-        </View>
+        {hasCapturedBefore ? (
+          <View style={[styles.beforeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.beforeRow}>
+              <View>
+                <Text style={[styles.beforeLabel, { color: colors.mutedForeground, fontFamily: "Inter_500Medium" }]}>
+                  ANXIETY BEFORE SESSION
+                </Text>
+                <Text style={[styles.beforeSub, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+                  Captured right before you began
+                </Text>
+              </View>
+              <View style={[styles.beforeBadge, { backgroundColor: colors.destructive + "18", borderColor: colors.destructive + "33" }]}>
+                <Text style={[styles.beforeScore, { color: colors.destructive, fontFamily: "Inter_700Bold" }]}>
+                  {anxietyBefore}
+                </Text>
+                <Text style={[styles.beforeOf, { color: colors.destructive + "77", fontFamily: "Inter_400Regular" }]}>
+                  /10
+                </Text>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.section, { borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+              Anxiety before
+            </Text>
+            <Text style={[styles.sectionSub, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+              How anxious were you at the start?
+            </Text>
+            <AnxietySlider value={anxietyBefore} onChange={setAnxietyBefore} color={colors.destructive} />
+          </View>
+        )}
 
         <View style={[styles.section, { borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
             Anxiety after
           </Text>
           <Text style={[styles.sectionSub, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
-            How do you feel now?
+            How do you feel right now?
           </Text>
           <AnxietySlider value={anxietyAfter} onChange={setAnxietyAfter} color={colors.primary} />
         </View>
@@ -312,6 +336,30 @@ const styles = StyleSheet.create({
     minHeight: 100,
     lineHeight: 22,
   },
+  beforeCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 24,
+  },
+  beforeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  beforeLabel: { fontSize: 11, letterSpacing: 1, marginBottom: 4 },
+  beforeSub: { fontSize: 12 },
+  beforeBadge: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 2,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  beforeScore: { fontSize: 28, lineHeight: 32 },
+  beforeOf: { fontSize: 14 },
   fearsSummary: {
     borderRadius: 14,
     borderWidth: 1,
