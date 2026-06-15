@@ -52,6 +52,8 @@ export default function ScenarioScreen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           situation: setup.situation,
+          details: setup.details,
+          worstCase: setup.worstCase,
           fears: setup.fears,
           avoidances: setup.avoidances,
         }),

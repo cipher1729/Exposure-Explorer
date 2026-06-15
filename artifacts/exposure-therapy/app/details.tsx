@@ -1,0 +1,270 @@
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
+import React, { useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "@/hooks/useColors";
+import { useExposure } from "@/context/ExposureContext";
+
+export default function DetailsScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { setup, setSetup } = useExposure();
+
+  const [details, setDetails] = useState(setup.details);
+  const [worstCase, setWorstCase] = useState(setup.worstCase);
+
+  const worstCaseRef = useRef<TextInput>(null);
+
+  const isWeb = Platform.OS === "web";
+  const topPad = isWeb ? 67 : insets.top;
+  const bottomPad = isWeb ? 34 : insets.bottom;
+
+  const canContinue = details.trim().length > 0;
+
+  const handleContinue = () => {
+    if (!canContinue) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSetup({ ...setup, details: details.trim(), worstCase: worstCase.trim() });
+    router.push("/fears");
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: topPad + 16, paddingBottom: bottomPad + 120 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </Pressable>
+
+        <View style={styles.stepBadge}>
+          {[0, 1, 2, 3].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: i <= 1 ? colors.primary : colors.border,
+                  width: i === 1 ? 20 : 8,
+                },
+              ]}
+            />
+          ))}
+        </View>
+
+        <View style={[styles.situationBadge, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "44" }]}>
+          <Feather name="target" size={13} color={colors.primary} />
+          <Text style={[styles.situationText, { color: colors.primary, fontFamily: "Inter_500Medium" }]}>
+            {setup.situation}
+          </Text>
+        </View>
+
+        <Text style={[styles.title, { color: colors.foreground, fontFamily: "Inter_700Bold" }]}>
+          What's the{"\n"}full picture?
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+          The more specific you are, the more targeted your session will be. The AI uses these details to write your exact scenario.
+        </Text>
+
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldLabel}>
+            <Feather name="file-text" size={14} color={colors.primary} />
+            <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+              What's happening?
+            </Text>
+          </View>
+          <Text style={[styles.fieldHint, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+            Include specifics — dates, numbers, what's already been tried, who's involved.
+          </Text>
+          <TextInput
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: colors.card,
+                borderColor: details.length > 0 ? colors.primary + "66" : colors.border,
+                color: colors.foreground,
+                fontFamily: "Inter_400Regular",
+              },
+            ]}
+            placeholder={`e.g. My house has been on the market for 90 days. I bought it for $850k in 2022 and listed at $780k. Only 3 showings so far, zero offers. I've already dropped the price once. My mortgage is $4,200/month and I'm burning through savings.`}
+            placeholderTextColor={colors.mutedForeground}
+            value={details}
+            onChangeText={setDetails}
+            multiline
+            numberOfLines={5}
+            textAlignVertical="top"
+            returnKeyType="next"
+            onSubmitEditing={() => worstCaseRef.current?.focus()}
+            blurOnSubmit={false}
+          />
+          <Text style={[styles.charCount, { color: colors.mutedForeground + "88", fontFamily: "Inter_400Regular" }]}>
+            {details.length} chars
+          </Text>
+        </View>
+
+        <View style={[styles.fieldGroup, { marginTop: 8 }]}>
+          <View style={styles.fieldLabel}>
+            <Feather name="alert-triangle" size={14} color={colors.accent} />
+            <Text style={[styles.fieldLabelText, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+              What's the worst outcome you're imagining?
+            </Text>
+          </View>
+          <Text style={[styles.fieldHint, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+            Optional — but naming the catastrophe makes the session more powerful.
+          </Text>
+          <TextInput
+            ref={worstCaseRef}
+            style={[
+              styles.textArea,
+              styles.textAreaShort,
+              {
+                backgroundColor: colors.card,
+                borderColor: worstCase.length > 0 ? colors.accent + "66" : colors.border,
+                color: colors.foreground,
+                fontFamily: "Inter_400Regular",
+              },
+            ]}
+            placeholder={`e.g. Being forced to sell at a $180k loss, having to tell my family I made a terrible investment decision, and feeling like a complete failure.`}
+            placeholderTextColor={colors.mutedForeground}
+            value={worstCase}
+            onChangeText={setWorstCase}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+          />
+        </View>
+
+        <View style={[styles.aiNote, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Feather name="cpu" size={14} color={colors.mutedForeground} />
+          <Text style={[styles.aiNoteText, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+            These details are sent to AI to write your personalized exposure script. They're never stored beyond your session.
+          </Text>
+        </View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+            paddingBottom: bottomPad + 16,
+          },
+        ]}
+      >
+        <Pressable
+          onPress={handleContinue}
+          disabled={!canContinue}
+          style={({ pressed }) => [
+            styles.continueBtn,
+            {
+              backgroundColor: canContinue ? colors.primary : colors.muted,
+              opacity: pressed ? 0.9 : 1,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.continueBtnText,
+              {
+                color: canContinue ? colors.primaryForeground : colors.mutedForeground,
+                fontFamily: "Inter_600SemiBold",
+              },
+            ]}
+          >
+            Continue
+          </Text>
+          <Feather
+            name="arrow-right"
+            size={18}
+            color={canContinue ? colors.primaryForeground : colors.mutedForeground}
+          />
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { paddingHorizontal: 24 },
+  backBtn: { marginBottom: 24 },
+  stepBadge: { flexDirection: "row", gap: 6, marginBottom: 20, alignItems: "center" },
+  stepDot: { height: 8, borderRadius: 4 },
+  situationBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 20,
+  },
+  situationText: { fontSize: 13 },
+  title: { fontSize: 28, lineHeight: 36, marginBottom: 10 },
+  subtitle: { fontSize: 15, lineHeight: 22, marginBottom: 28 },
+  fieldGroup: { marginBottom: 20 },
+  fieldLabel: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+  fieldLabelText: { fontSize: 15 },
+  fieldHint: { fontSize: 13, lineHeight: 19, marginBottom: 10 },
+  textArea: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 14,
+    fontSize: 14,
+    lineHeight: 22,
+    minHeight: 130,
+  },
+  textAreaShort: { minHeight: 90 },
+  charCount: { fontSize: 11, textAlign: "right", marginTop: 4 },
+  aiNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  aiNoteText: { fontSize: 13, lineHeight: 19, flex: 1 },
+  footer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    borderTopWidth: 1,
+  },
+  continueBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 16,
+    borderRadius: 16,
+  },
+  continueBtnText: { fontSize: 17 },
+});

@@ -15,6 +15,8 @@ export interface CompletedSession {
 
 export interface SessionSetup {
   situation: string;
+  details: string;
+  worstCase: string;
   fears: string[];
   avoidances: string[];
 }
@@ -39,6 +41,8 @@ interface ExposureContextType {
 
 const defaultSetup: SessionSetup = {
   situation: "",
+  details: "",
+  worstCase: "",
   fears: [],
   avoidances: [],
 };
@@ -63,20 +67,13 @@ export function ExposureProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
       if (raw) {
-        try {
-          setSessions(JSON.parse(raw));
-        } catch {}
+        try { setSessions(JSON.parse(raw)); } catch {}
       }
     });
   }, []);
 
-  const setSetup = useCallback((s: SessionSetup) => {
-    setSetupState(s);
-  }, []);
-
-  const setScenarios = useCallback((s: ScenarioLevel[]) => {
-    setScenariosState(s);
-  }, []);
+  const setSetup = useCallback((s: SessionSetup) => setSetupState(s), []);
+  const setScenarios = useCallback((s: ScenarioLevel[]) => setScenariosState(s), []);
 
   const clearSetup = useCallback(() => {
     setSetupState(defaultSetup);

@@ -62,8 +62,8 @@ export default function SituationScreen() {
   const handleContinue = () => {
     if (!activeSituation) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setSetup({ ...setup, situation: activeSituation });
-    router.push("/fears");
+    setSetup({ ...setup, situation: activeSituation, details: "", worstCase: "" });
+    router.push("/details");
   };
 
   return (
@@ -88,9 +88,18 @@ export default function SituationScreen() {
         </Pressable>
 
         <View style={styles.stepBadge}>
-          <View style={[styles.stepDot, { backgroundColor: colors.primary }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
+          {[0, 1, 2, 3].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: i === 0 ? colors.primary : colors.border,
+                  width: i === 0 ? 20 : 8,
+                },
+              ]}
+            />
+          ))}
         </View>
 
         <Text style={[styles.title, { color: colors.foreground, fontFamily: "Inter_700Bold" }]}>

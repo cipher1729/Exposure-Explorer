@@ -66,9 +66,18 @@ export default function FearsScreen() {
         </Pressable>
 
         <View style={styles.stepBadge}>
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.primary }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
+          {[0, 1, 2, 3].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.stepDot,
+                {
+                  backgroundColor: i <= 2 ? colors.primary : colors.border,
+                  width: i === 2 ? 20 : 8,
+                },
+              ]}
+            />
+          ))}
         </View>
 
         <View style={[styles.situationBadge, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "44" }]}>
