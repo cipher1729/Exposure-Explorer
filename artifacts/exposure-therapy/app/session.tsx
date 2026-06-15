@@ -21,6 +21,13 @@ const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
   ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
   : "http://localhost:8080/api";
 
+type BgSound = "none" | "rain" | "ambient";
+
+const BG_AUDIO: Record<Exclude<BgSound, "none">, string> = {
+  rain: "https://cdn.freesound.org/previews/531/531953_7109744-lq.mp3",
+  ambient: "https://cdn.freesound.org/previews/603/603779_5674468-lq.mp3",
+};
+
 const LEVEL_DURATION = 60;
 const NUM_LEVELS = 5;
 const TOTAL_DURATION = LEVEL_DURATION * NUM_LEVELS;
@@ -78,6 +85,8 @@ export default function SessionScreen() {
   const [isMuted, setIsMuted] = useState(false);
   const [sessionDone, setSessionDone] = useState(false);
   const [voiceDisplay, setVoiceDisplay] = useState("");
+  const [bgSoundChoice, setBgSoundChoice] = useState<BgSound>("none");
+  const [showExitModal, setShowExitModal] = useState(false);
 
   const spokenRef = useRef(new Set<string>());
   const prevLevelRef = useRef(-1);
@@ -85,6 +94,7 @@ export default function SessionScreen() {
   const voiceOpacity = useRef(new Animated.Value(0)).current;
   const voiceAnimRef = useRef<any>(null);
   const activeSoundRef = useRef<any>(null);
+  const bgMusicRef = useRef<any>(null);
 
   const playAICue = useCallback(async (text: string) => {
     try {
@@ -185,6 +195,40 @@ export default function SessionScreen() {
   }, [elapsed, isPaused, sessionDone, isMuted, voiceMode]);
 
   useEffect(() => {
+    if (preSession || bgSoundChoice === "none") return;
+    let mounted = true;
+    const url = BG_AUDIO[bgSoundChoice as Exclude<BgSound, "none">];
+    if (Platform.OS === "web") {
+      const audio = new (window as any).Audio(url);
+      audio.loop = true;
+      audio.volume = 0.22;
+      audio.play().catch(() => {});
+      bgMusicRef.current = audio;
+    } else {
+      Audio.Sound.createAsync({ uri: url }, { shouldPlay: true, isLooping: true, volume: 0.22 })
+        .then(({ sound }) => { if (mounted) bgMusicRef.current = sound; })
+        .catch(() => {});
+    }
+    return () => {
+      mounted = false;
+      if (Platform.OS === "web") { bgMusicRef.current?.pause(); }
+      else { bgMusicRef.current?.stopAsync().catch(() => {}); bgMusicRef.current?.unloadAsync().catch(() => {}); }
+      bgMusicRef.current = null;
+    };
+  }, [preSession, bgSoundChoice]);
+
+  useEffect(() => {
+    if (bgSoundChoice === "none" || !bgMusicRef.current) return;
+    if (isPaused) {
+      if (Platform.OS === "web") bgMusicRef.current?.pause();
+      else bgMusicRef.current?.pauseAsync().catch(() => {});
+    } else {
+      if (Platform.OS === "web") bgMusicRef.current?.play().catch(() => {});
+      else bgMusicRef.current?.playAsync().catch(() => {});
+    }
+  }, [isPaused, bgSoundChoice]);
+
+  useEffect(() => {
     if (isPaused) {
       Speech.stop();
       activeSoundRef.current?.stopAsync().catch(() => {});
@@ -219,6 +263,8 @@ export default function SessionScreen() {
     Speech.stop();
     activeSoundRef.current?.stopAsync().catch(() => {});
     activeSoundRef.current?.unloadAsync().catch(() => {});
+    if (Platform.OS === "web") bgMusicRef.current?.pause();
+    else { bgMusicRef.current?.stopAsync().catch(() => {}); bgMusicRef.current?.unloadAsync().catch(() => {}); }
   }, []);
 
   const bgColor = bgAnim.interpolate({
@@ -232,13 +278,15 @@ export default function SessionScreen() {
     setPreSession(false);
   };
 
-  const handleEndEarly = () => {
+  const stopAllAudio = () => {
     Speech.stop();
-    if (Platform.OS === "web") { router.replace("/reflection"); return; }
-    Alert.alert("End session?", "Your progress will be saved.", [
-      { text: "Keep going", style: "cancel" },
-      { text: "End session", style: "destructive", onPress: () => router.replace("/reflection") },
-    ]);
+    activeSoundRef.current?.stopAsync().catch(() => {});
+    if (Platform.OS === "web") bgMusicRef.current?.pause();
+    else bgMusicRef.current?.stopAsync().catch(() => {});
+  };
+
+  const handleEndEarly = () => {
+    setShowExitModal(true);
   };
 
   const toggleMute = () => {
@@ -324,6 +372,33 @@ export default function SessionScreen() {
               <Text style={[preStyles.sliderLabel, { color: preAccent + "44", fontFamily: "Inter_400Regular" }]}>
                 {isEmotionMode ? "Overwhelming" : "Extreme"}
               </Text>
+            </View>
+          </View>
+
+          <View style={preStyles.voiceToggleWrap}>
+            <Text style={[preStyles.voiceToggleLabel, { color: preAccent + "55", fontFamily: "Inter_400Regular" }]}>
+              Background
+            </Text>
+            <View style={[preStyles.voiceToggleRow, { borderColor: preAccent + "22", backgroundColor: preAccent + "08" }]}>
+              {([
+                { key: "none", label: "None", icon: "slash" },
+                { key: "rain", label: "Rain", icon: "cloud-drizzle" },
+                { key: "ambient", label: "Ambient", icon: "music" },
+              ] as const).map((opt) => (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => setBgSoundChoice(opt.key)}
+                  style={[
+                    preStyles.voiceToggleBtn,
+                    bgSoundChoice === opt.key && { backgroundColor: preAccent + "28", borderColor: preAccent + "55" },
+                  ]}
+                >
+                  <Feather name={opt.icon} size={13} color={bgSoundChoice === opt.key ? preAccent : preAccent + "44"} />
+                  <Text style={[preStyles.voiceToggleBtnText, { color: bgSoundChoice === opt.key ? preAccent : preAccent + "44", fontFamily: bgSoundChoice === opt.key ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           </View>
 
@@ -485,6 +560,44 @@ export default function SessionScreen() {
           {padTime(Math.floor(elapsed / 60))}:{padTime(elapsed % 60)} / 5:00
         </Text>
       </View>
+
+      {showExitModal && (
+        <View style={styles.exitOverlay}>
+          <View style={[styles.exitCard, { backgroundColor: isEmotionMode ? "#0D1525" : "#1C1008", borderColor: meta.color + "33" }]}>
+            <Text style={[styles.exitTitle, { color: meta.color, fontFamily: "Inter_700Bold" }]}>
+              End this session?
+            </Text>
+            <Text style={[styles.exitSub, { color: meta.color + "88", fontFamily: "Inter_400Regular" }]}>
+              You've completed {Math.round(totalProgress * 100)}% of the session.
+            </Text>
+
+            <Pressable
+              onPress={() => setShowExitModal(false)}
+              style={({ pressed }) => [styles.exitKeepBtn, { borderColor: meta.color + "44", opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Feather name="play" size={15} color={meta.color} />
+              <Text style={[styles.exitKeepText, { color: meta.color, fontFamily: "Inter_600SemiBold" }]}>Keep going</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => { stopAllAudio(); router.replace("/reflection"); }}
+              style={({ pressed }) => [styles.exitSaveBtn, { backgroundColor: meta.color, opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Feather name="save" size={15} color="#000" />
+              <Text style={[styles.exitSaveText, { fontFamily: "Inter_600SemiBold" }]}>Save &amp; exit</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => { stopAllAudio(); router.replace("/(tabs)"); }}
+              style={({ pressed }) => [styles.exitAbandonBtn, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.exitAbandonText, { color: meta.color + "55", fontFamily: "Inter_400Regular" }]}>
+                Abandon without saving
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -613,4 +726,44 @@ const styles = StyleSheet.create({
   progressTrack: { width: "100%", height: 3, borderRadius: 2, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 2 },
   totalTime: { fontSize: 11, letterSpacing: 0.5 },
+  exitOverlay: {
+    position: "absolute",
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.75)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    zIndex: 99,
+  },
+  exitCard: {
+    width: "100%",
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 28,
+    gap: 12,
+    alignItems: "stretch",
+  },
+  exitTitle: { fontSize: 22, textAlign: "center", marginBottom: 4 },
+  exitSub: { fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 8 },
+  exitKeepBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  exitKeepText: { fontSize: 15 },
+  exitSaveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  exitSaveText: { fontSize: 15, color: "#000" },
+  exitAbandonBtn: { alignItems: "center", paddingVertical: 10 },
+  exitAbandonText: { fontSize: 13 },
 });
