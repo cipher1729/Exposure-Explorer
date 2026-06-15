@@ -47,7 +47,7 @@ const LEVELS: Level[] = [
     bgColor: "#120A06",
     breathInstruction: "Slow your breath",
     getPrompt: (sit, fears) =>
-      `You are closer now. ${fears[0] ? `Notice the fear: "${fears[0]}." ` : ""}Let the feeling arise without pushing it away.`,
+      `You are closer now. ${fears[0] ? `The fear of "${fears[0]}" is real. ` : ""}Let it arise without pushing it away.`,
   },
   {
     number: 3,
@@ -84,130 +84,138 @@ interface VoiceCue {
   getText: (situation: string, fears: string[], avoidances: string[]) => string;
   pitch: number;
   rate: number;
-  displayText?: (situation: string, fears: string[], avoidances: string[]) => string;
 }
 
+// 15 cues — every 20 seconds, escalating visceral scenario imagery
 const VOICE_CUES: VoiceCue[] = [
-  // Session open — name the situation and primary fear
+  // ── LEVEL 1: APPROACH (t=0-60) ──────────────────────────────────
   {
-    elapsed: 1,
-    id: "intro",
+    elapsed: 2,
+    id: "l1-a",
     getText: (sit, fears) =>
-      `Beginning your session. Your situation: ${sit}. ${fears[0] ? `Your fear: ${fears[0]}.` : ""} Close your eyes. Let's go in.`,
-    pitch: 0.95,
-    rate: 0.78,
-    displayText: (sit, fears) =>
-      fears[0] ? `Your fear: "${fears[0]}"` : `Facing: ${sit}`,
+      `Close your eyes. Place yourself at ${sit}. ${fears[0] ? `The fear of ${fears[0]} is somewhere in the distance.` : "The fear is somewhere in the distance."} Just observe. Don't run.`,
+    pitch: 1.0,
+    rate: 0.75,
   },
-  // Level 1 mid — gentle observation
   {
-    elapsed: 32,
-    id: "l1-mid",
-    getText: (_s, fears) =>
-      `${fears[0] ? `Notice ${fears[0]}.` : "Notice the tension."} It's just a signal. It cannot harm you.`,
-    pitch: 0.95,
-    rate: 0.8,
-    displayText: (_s, fears) =>
-      fears[0] ? `Notice: "${fears[0]}" — it cannot harm you` : "Notice the tension — it cannot harm you",
+    elapsed: 22,
+    id: "l1-b",
+    getText: (sit, fears) =>
+      `Picture ${sit} in detail. ${fears[0] ? `Imagine ${fears[0]} beginning to take shape.` : "The feared situation is taking shape."} Your body is already responding. Notice the first wave of discomfort.`,
+    pitch: 0.97,
+    rate: 0.77,
   },
-  // Level 2 start — acknowledge the fear directly
+  {
+    elapsed: 42,
+    id: "l1-c",
+    getText: (_s, fears) =>
+      `${fears[0] ? `${fears[0]}.` : "The fear."} Say it to yourself quietly. Notice the tightness — in your chest, your stomach, your throat. Don't move away from it. Keep looking.`,
+    pitch: 0.94,
+    rate: 0.78,
+  },
+
+  // ── LEVEL 2: ACKNOWLEDGE (t=60-120) ─────────────────────────────
   {
     elapsed: 62,
-    id: "l2-start",
-    getText: (_s, fears) =>
-      `Level two. ${fears[0] ? `${fears[0]}.` : "The fear is here."} Look at it. Let it come. Don't push it away.`,
-    pitch: 0.9,
-    rate: 0.82,
-    displayText: (_s, fears) =>
-      fears[0] ? `Look at it: "${fears[0]}"` : "Look at the fear directly",
+    id: "l2-a",
+    getText: (sit, fears) =>
+      `You are moving into ${sit}. ${fears[0] ? `${fears[0]}.` : "The fear is here."} Acknowledge it. It is real. You are not imagining it. Let it come.`,
+    pitch: 0.91,
+    rate: 0.80,
   },
-  // Level 2 mid — direct confrontation
   {
-    elapsed: 92,
-    id: "l2-mid",
+    elapsed: 82,
+    id: "l2-b",
     getText: (_s, fears) =>
-      `${fears[0] ? `${fears[0]}.` : "The fear."} Look directly at it. Keep breathing.`,
+      `${fears[0] ? `Feel the full reality of ${fears[0]}.` : "Feel the full reality of this fear."} Let the worst-case play out in your mind. What does it look like? What does it feel like? Don't cut the scene short. Stay.`,
     pitch: 0.88,
-    rate: 0.85,
-    displayText: (_s, fears) =>
-      fears[0] ? `Keep looking: "${fears[0]}"` : "Keep looking at the fear",
+    rate: 0.82,
   },
-  // Level 3 start — inhabit, name avoidance
+  {
+    elapsed: 102,
+    id: "l2-c",
+    getText: (_s, fears, avoid) =>
+      `${fears[0] ? `The dread of ${fears[0]} is rising.` : "The dread is rising."} Maybe shame. Maybe panic. ${avoid[0] ? `The urge to ${avoid[0].toLowerCase()} is building.` : "The urge to escape is building."} Feel it without acting on it. This is the work.`,
+    pitch: 0.85,
+    rate: 0.83,
+  },
+
+  // ── LEVEL 3: INHABIT (t=120-180) ────────────────────────────────
   {
     elapsed: 122,
-    id: "l3-start",
-    getText: (sit, fears, avoid) =>
-      `Level three. You are in ${sit}. ${fears[0] ? `${fears[0]}. ` : ""}${avoid[0] ? `The urge to ${avoid[0].toLowerCase()} is strong. Don't do it.` : "Stay. Don't escape."}`,
-    pitch: 0.85,
+    id: "l3-a",
+    getText: (sit, fears) =>
+      `You are inside ${sit} now. ${fears[0] ? `${fears[0]}.` : "The feared scenario."} It is unfolding. Don't look away. Your nervous system is lit up — good. That's the fear you're facing.`,
+    pitch: 0.82,
     rate: 0.85,
-    displayText: (sit, fears, avoid) =>
-      avoid[0] ? `Resist: "${avoid[0]}"` : fears[0] ? `Stay with: "${fears[0]}"` : `Stay in ${sit}`,
   },
-  // Level 3 mid — reinforce staying
   {
-    elapsed: 152,
-    id: "l3-mid",
-    getText: (_s, _f, avoid) =>
-      `${avoid[0] ? `Don't ${avoid[0].toLowerCase()}.` : "Don't leave."} You're still safe. The wave is rising. Let it.`,
-    pitch: 0.83,
-    rate: 0.87,
-    displayText: (_s, _f, avoid) =>
-      avoid[0] ? `Don't: "${avoid[0]}"` : "Stay — don't escape",
+    elapsed: 142,
+    id: "l3-b",
+    getText: (_s, fears) =>
+      `${fears[0] ? `Imagine ${fears[0]} happening. Fully. In detail.` : "Imagine the feared outcome fully, in detail."} The humiliation. The loss. The helplessness. Feel the wave crashing. Do not numb it. Do not distract. Stay in the feeling.`,
+    pitch: 0.80,
+    rate: 0.85,
   },
-  // Level 4 start — challenge the belief
+  {
+    elapsed: 162,
+    id: "l3-c",
+    getText: (_s, fears, avoid) =>
+      `${fears[0] ? `${fears[0]}.` : "This fear."} Every part of you wants to escape. ${avoid[0] ? `You want to ${avoid[0].toLowerCase()}.` : "You want to run."} Don't. This discomfort is survivable. Stay exactly here.`,
+    pitch: 0.78,
+    rate: 0.85,
+  },
+
+  // ── LEVEL 4: CHALLENGE (t=180-240) ──────────────────────────────
   {
     elapsed: 182,
-    id: "l4-start",
+    id: "l4-a",
     getText: (_s, fears) =>
-      `Level four. ${fears[0] ? `Even if ${fears[0]} happened — you would survive it.` : "Even the worst outcome — you would survive."} The anxiety is peaking. Good. Let it rise.`,
-    pitch: 0.8,
-    rate: 0.88,
-    displayText: (_s, fears) =>
-      fears[0] ? `Even if "${fears[0]}" — you'd survive` : "You can survive this feeling",
+      `${fears[0] ? `${fears[0]}.` : "The peak."} Feel the full weight. Your chest is tight. Your mind is racing. The anxiety is at its highest point. This is it. Stay.`,
+    pitch: 0.76,
+    rate: 0.87,
   },
-  // Level 4 mid — peak moment
   {
-    elapsed: 212,
-    id: "l4-mid",
+    elapsed: 202,
+    id: "l4-b",
     getText: (_s, fears) =>
-      `${fears[0] ? `${fears[0]}.` : "This feeling."} Peak. You're still here. Still breathing. Still safe.`,
-    pitch: 0.78,
-    rate: 0.88,
-    displayText: (_s, fears) =>
-      fears[0] ? `"${fears[0]}" — and you're still here` : "The peak — and you're still safe",
-  },
-  // Level 5 start — full confrontation
-  {
-    elapsed: 242,
-    id: "l5-start",
-    getText: (_s, fears, avoid) =>
-      `Level five. Final level. ${fears[0] ? `${fears[0]}.` : "Full exposure."} No ${avoid[0] ? avoid[0].toLowerCase() : "escape"}. No distraction. Just you and the fear. You are facing it.`,
+      `${fears[0] ? `Even if ${fears[0]} happened — you would still be here.` : "Even if the worst happened — you would still be here."} You would still breathe. You would still get through the day. The catastrophe your mind promises — you would survive it.`,
     pitch: 0.75,
     rate: 0.85,
-    displayText: (_s, fears) =>
-      fears[0] ? `Full confrontation: "${fears[0]}"` : "Full confrontation",
   },
-  // Level 5 mid — power shift
   {
-    elapsed: 272,
-    id: "l5-mid",
+    elapsed: 222,
+    id: "l4-c",
     getText: (_s, fears) =>
-      `${fears[0] ? `${fears[0]}.` : "This fear."} You are facing it and you are still here. Every second you stay, the fear loses power. Stay to the end.`,
+      `${fears[0] ? `${fears[0]}.` : "This feeling."} The wave is massive. And you haven't broken. You are still here. Anxiety always peaks — and it always passes. Hold on.`,
+    pitch: 0.74,
+    rate: 0.83,
+  },
+
+  // ── LEVEL 5: CONFRONT (t=240-300) ───────────────────────────────
+  {
+    elapsed: 242,
+    id: "l5-a",
+    getText: (sit, fears, avoid) =>
+      `Final minute. Full confrontation. ${fears[0] ? `${fears[0]}.` : "The full fear."} You are in ${sit}. No ${avoid[0] ? avoid[0].toLowerCase() : "escape"}. No distraction. Just you — and the thing you've been avoiding.`,
     pitch: 0.73,
     rate: 0.82,
-    displayText: (_s, fears) =>
-      fears[0] ? `"${fears[0]}" is losing its power` : "The fear is losing its power",
   },
-  // Session complete
   {
-    elapsed: 298,
-    id: "complete",
+    elapsed: 262,
+    id: "l5-b",
     getText: (_s, fears) =>
-      `Session complete. ${fears[0] ? `You faced ${fears[0]}.` : "You faced your fear."} That took courage. The more you face it, the less power it holds over you.`,
-    pitch: 1.0,
-    rate: 0.78,
-    displayText: (_s, fears) =>
-      fears[0] ? `You faced "${fears[0]}"` : "You faced your fear",
+      `${fears[0] ? `${fears[0]}.` : "This fear."} Let the full flood happen. Your heart, your gut, your thoughts — all of it. Every second you stay in this, the fear loses its hold. Your brain is learning: this is survivable.`,
+    pitch: 0.72,
+    rate: 0.80,
+  },
+  {
+    elapsed: 282,
+    id: "l5-c",
+    getText: (_s, fears) =>
+      `${fears[0] ? `${fears[0]}.` : "This fear."} You stayed. You faced it. You didn't run. That changes something permanently. The fear has less power now than it did five minutes ago. Well done.`,
+    pitch: 0.85,
+    rate: 0.75,
   },
 ];
 
@@ -231,6 +239,7 @@ export default function SessionScreen() {
   const prevLevelRef = useRef(-1);
   const bgAnim = useRef(new Animated.Value(0)).current;
   const voiceOpacity = useRef(new Animated.Value(0)).current;
+  const voiceAnimRef = useRef<any>(null);
 
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
@@ -262,54 +271,50 @@ export default function SessionScreen() {
     prevLevelRef.current = currentLevelIndex;
   }, [currentLevelIndex]);
 
-  // Voice cue engine
+  // Show a text overlay for a cue
+  const showVoiceDisplay = (text: string, duration = 14000) => {
+    setVoiceDisplay(text);
+    if (voiceAnimRef.current) {
+      voiceAnimRef.current.stop();
+    }
+    voiceOpacity.setValue(0);
+    voiceAnimRef.current = Animated.sequence([
+      Animated.timing(voiceOpacity, { toValue: 1, duration: 500, useNativeDriver: false }),
+      Animated.delay(duration - 1100),
+      Animated.timing(voiceOpacity, { toValue: 0, duration: 600, useNativeDriver: false }),
+    ]);
+    voiceAnimRef.current.start();
+  };
+
+  // Voice cue engine — fires on every elapsed tick
   useEffect(() => {
     if (isPaused || sessionDone) return;
 
     const cue = VOICE_CUES.find((c) => c.elapsed === elapsed);
     if (!cue || spokenRef.current.has(cue.id)) return;
-    if (isMuted) {
-      // Still update the visual display even when muted
-      const display = cue.displayText
-        ? cue.displayText(setup.situation, setup.fears, setup.avoidances)
-        : cue.getText(setup.situation, setup.fears, setup.avoidances);
-      setVoiceDisplay(display);
-      voiceOpacity.setValue(0);
-      Animated.sequence([
-        Animated.timing(voiceOpacity, { toValue: 1, duration: 400, useNativeDriver: false }),
-        Animated.delay(4000),
-        Animated.timing(voiceOpacity, { toValue: 0, duration: 600, useNativeDriver: false }),
-      ]).start();
-      spokenRef.current.add(cue.id);
-      return;
-    }
-
     spokenRef.current.add(cue.id);
-    const text = cue.getText(setup.situation, setup.fears, setup.avoidances);
-    const display = cue.displayText
-      ? cue.displayText(setup.situation, setup.fears, setup.avoidances)
-      : text;
 
-    setVoiceDisplay(display);
-    voiceOpacity.setValue(0);
-    Animated.sequence([
-      Animated.timing(voiceOpacity, { toValue: 1, duration: 400, useNativeDriver: false }),
-      Animated.delay(5000),
-      Animated.timing(voiceOpacity, { toValue: 0, duration: 600, useNativeDriver: false }),
-    ]).start();
+    const text = cue.getText(
+      setup.situation || "this situation",
+      setup.fears,
+      setup.avoidances
+    );
 
-    Speech.speak(text, {
-      pitch: cue.pitch,
-      rate: cue.rate,
-      language: "en-US",
-    });
+    showVoiceDisplay(text);
+
+    if (!isMuted) {
+      Speech.stop();
+      Speech.speak(text, {
+        pitch: cue.pitch,
+        rate: cue.rate,
+        language: "en-US",
+      });
+    }
   }, [elapsed, isPaused, sessionDone, isMuted]);
 
-  // Pause/resume speech
+  // Stop speech when paused
   useEffect(() => {
-    if (isPaused) {
-      Speech.stop();
-    }
+    if (isPaused) Speech.stop();
   }, [isPaused]);
 
   // Main timer
@@ -334,7 +339,7 @@ export default function SessionScreen() {
       const timeout = setTimeout(() => {
         Speech.stop();
         router.replace("/reflection");
-      }, 3000);
+      }, 3500);
       return () => clearTimeout(timeout);
     }
   }, [sessionDone]);
@@ -417,27 +422,33 @@ export default function SessionScreen() {
         </View>
       </View>
 
-      {/* Voice display card */}
+      {/* Voice immersion card */}
       <Animated.View
         style={[
           styles.voiceCard,
           {
-            borderColor: level.color + "33",
-            backgroundColor: level.color + "0D",
+            borderColor: level.color + "44",
+            backgroundColor: level.color + "12",
             opacity: voiceOpacity,
           },
         ]}
       >
-        <Feather name="mic" size={13} color={level.color + "99"} style={{ marginRight: 8 }} />
-        <Text
-          style={[
-            styles.voiceText,
-            { color: level.color + "CC", fontFamily: "Inter_500Medium" },
-          ]}
-          numberOfLines={2}
-        >
-          {voiceDisplay}
-        </Text>
+        <View style={styles.voiceCardInner}>
+          <Feather
+            name={isMuted ? "eye" : "mic"}
+            size={12}
+            color={level.color + "88"}
+            style={{ marginTop: 2 }}
+          />
+          <Text
+            style={[
+              styles.voiceText,
+              { color: level.color + "DD", fontFamily: "Inter_400Regular" },
+            ]}
+          >
+            {voiceDisplay}
+          </Text>
+        </View>
       </Animated.View>
 
       {/* Body */}
@@ -445,22 +456,22 @@ export default function SessionScreen() {
         <BreathCircle
           accentColor={level.color}
           instruction={isPaused ? "Paused" : level.breathInstruction}
-          size={160}
+          size={156}
         />
 
         <Text style={[styles.timerText, { color: level.color, fontFamily: "Inter_700Bold" }]}>
           {padTime(Math.floor(levelTimeLeft / 60))}:{padTime(levelTimeLeft % 60)}
         </Text>
 
-        <Text style={[styles.prompt, { color: "#C8C0B4", fontFamily: "Inter_400Regular" }]}>
+        <Text style={[styles.prompt, { color: "#B8B0A4", fontFamily: "Inter_400Regular" }]}>
           {prompt}
         </Text>
 
         {setup.avoidances.length > 0 && (
           <View style={[styles.avoidanceReminder, { borderColor: level.color + "33" }]}>
-            <Feather name="shield-off" size={13} color={level.color + "66"} />
-            <Text style={[styles.avoidanceText, { color: level.color + "88", fontFamily: "Inter_400Regular" }]}>
-              Don't: {setup.avoidances[0]}
+            <Feather name="shield-off" size={12} color={level.color + "55"} />
+            <Text style={[styles.avoidanceText, { color: level.color + "77", fontFamily: "Inter_400Regular" }]}>
+              Resist: {setup.avoidances[0]}
             </Text>
           </View>
         )}
@@ -476,8 +487,8 @@ export default function SessionScreen() {
                 styles.levelDot,
                 {
                   backgroundColor: i <= currentLevelIndex ? l.color : "#2A2420",
-                  opacity: i === currentLevelIndex ? 1 : i < currentLevelIndex ? 0.6 : 0.25,
-                  width: i === currentLevelIndex ? 24 : 8,
+                  opacity: i === currentLevelIndex ? 1 : i < currentLevelIndex ? 0.55 : 0.2,
+                  width: i === currentLevelIndex ? 22 : 8,
                 },
               ]}
             />
@@ -496,7 +507,7 @@ export default function SessionScreen() {
           />
         </View>
 
-        <Text style={[styles.totalTime, { color: "#4A4040", fontFamily: "Inter_400Regular" }]}>
+        <Text style={[styles.totalTime, { color: "#3A3030", fontFamily: "Inter_400Regular" }]}>
           {padTime(Math.floor(elapsed / 60))}:{padTime(elapsed % 60)} / 5:00
         </Text>
       </View>
@@ -517,38 +528,42 @@ const styles = StyleSheet.create({
   headerRight: { flexDirection: "row", gap: 16, alignItems: "center" },
   headerIcon: {},
   levelName: {
-    fontSize: 18,
+    fontSize: 17,
     letterSpacing: 1.5,
     textTransform: "uppercase",
   },
-  levelNumber: { fontSize: 12, marginTop: 2 },
+  levelNumber: { fontSize: 11, marginTop: 2 },
   voiceCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginHorizontal: 24,
+    marginHorizontal: 20,
     marginBottom: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    minHeight: 42,
+    minHeight: 52,
+  },
+  voiceCardInner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
   },
   voiceText: {
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 20,
     flex: 1,
+    letterSpacing: 0.1,
   },
   body: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
-    gap: 24,
+    gap: 22,
   },
-  timerText: { fontSize: 56, letterSpacing: -2 },
+  timerText: { fontSize: 54, letterSpacing: -2 },
   prompt: {
-    fontSize: 15,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 22,
     textAlign: "center",
     letterSpacing: 0.2,
   },
@@ -556,16 +571,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
   },
-  avoidanceText: { fontSize: 13 },
+  avoidanceText: { fontSize: 12 },
   progressSection: {
     paddingHorizontal: 24,
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
   levelDots: {
     flexDirection: "row",
@@ -580,5 +595,5 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   progressFill: { height: "100%", borderRadius: 2 },
-  totalTime: { fontSize: 12, letterSpacing: 0.5 },
+  totalTime: { fontSize: 11, letterSpacing: 0.5 },
 });
